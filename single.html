@@ -1,0 +1,1016 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从《杀戮尖塔》学强化学习 · 单页版</title></head><body style="margin:0"><section id="story" style="max-width:660px;margin:auto;padding:24px 16px 64px;font:16px/1.9 system-ui,sans-serif;color:#283632;background:white">
+<div style="font-size:13px;color:#637770">训练实验　/　《杀戮尖塔 2》　·　铁甲战士　·　难度0训练，难度0至难度10评测</div>
+<h1 style="font-size:26px;line-height:1.45;margin:10px 0 28px">从《杀戮尖塔》学强化学习</h1>
+<p class="lede" id="story-why" style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">为了学强化学习（RL），我让 AI 从零开始玩《杀戮尖塔 2》。这篇文章里的训练和评测只用了一个角色，<strong style="color:#152e2b;font-weight:700">铁甲战士（Ironclad）</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">两条训练路线一度并行。<strong style="color:#b05023">双模型</strong>把出牌和选路组牌分开练，先靠搜索和蒸馏拉开差距。<strong style="color:#152e2b;font-weight:700">端到端模型</strong>用同一个网络从第一层打到最终 Boss，练到 v5 才追了上来。</p>
+<figure id="story-overview" style="margin:24px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 477" style="display:block;width:100%;height:auto" role="img" aria-labelledby="overview-title overview-desc">
+<title id="overview-title">两条训练路线的整局通关率（难度0，无搜索）</title><desc id="overview-desc">双模型在宏观搜索蒸馏后升至约 23%。端到端 v5 从第 20 轮的 4.2% 升到第 1,060 轮的 30.2%，此后所列评测点均高于双模型 v21 的 23.3%。端到端 v8.5 第 100 轮达到 58.42%。横轴按实验阶段排列，间距不代表时长。</desc><g font-family="system-ui,sans-serif">
+<text x="4" y="28" fill="#183f36" text-anchor="start" font-size="26" font-weight="700">整局通关率</text>
+<text x="675" y="27" fill="#526c64" text-anchor="end" font-size="21" font-weight="500">难度0 · 无搜索</text>
+<line x1="62" x2="664" y1="416.0" y2="416.0" stroke="#cddbd4" stroke-width="1.5" />
+<text x="53" y="423.0" fill="#526c64" text-anchor="end" font-size="19" font-weight="500">0%</text>
+<line x1="62" x2="664" y1="323.0" y2="323.0" stroke="#cddbd4" stroke-width="1.5" />
+<text x="53" y="330.0" fill="#526c64" text-anchor="end" font-size="19" font-weight="500">20%</text>
+<line x1="62" x2="664" y1="230.0" y2="230.0" stroke="#cddbd4" stroke-width="1.5" />
+<text x="53" y="237.0" fill="#526c64" text-anchor="end" font-size="19" font-weight="500">40%</text>
+<line x1="62" x2="664" y1="137.0" y2="137.0" stroke="#cddbd4" stroke-width="1.5" />
+<text x="53" y="144.0" fill="#526c64" text-anchor="end" font-size="19" font-weight="500">60%</text>
+<text x="102" y="68" fill="#b05023" text-anchor="middle" font-size="20" font-weight="700">双模型 v17</text>
+<text x="102" y="96" fill="#b05023" text-anchor="middle" font-size="20" font-weight="500">组牌蒸馏</text>
+<line x1="102" x2="102" y1="108" y2="416" stroke="#b05023" stroke-width="1.6" stroke-dasharray="5 7" opacity=".55"/>
+<text x="204" y="83" fill="#087460" text-anchor="middle" font-size="20" font-weight="700">端到端 v5</text>
+<line x1="204" x2="204" y1="94" y2="416" stroke="#087460" stroke-width="1.6" stroke-dasharray="5 7" opacity=".55"/>
+<text x="469" y="68" fill="#087460" text-anchor="middle" font-size="20" font-weight="700">v6、v7</text>
+<text x="469" y="96" fill="#087460" text-anchor="middle" font-size="20" font-weight="500">补全信息</text>
+<line x1="469" x2="469" y1="108" y2="416" stroke="#087460" stroke-width="1.6" stroke-dasharray="5 7" opacity=".55"/>
+<text x="591" y="68" fill="#087460" text-anchor="middle" font-size="20" font-weight="700">v8</text>
+<text x="591" y="96" fill="#087460" text-anchor="middle" font-size="20" font-weight="500">调整学习率</text>
+<line x1="591" x2="591" y1="108" y2="416" stroke="#087460" stroke-width="1.6" stroke-dasharray="5 7" opacity=".55"/>
+<polyline points="65,389.96 102,370.43 119,355.55 136,336.49 153,321.14 170,306.73 260,311.0 389,307.5" fill="none" stroke="#b05023" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="65" cy="389.96" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="102" cy="370.43" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="119" cy="355.55" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="136" cy="336.49" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="153" cy="321.14" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="170" cy="306.73" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="260" cy="311.0" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<circle cx="389" cy="307.5" r="5.6" fill="#b05023" stroke="#fff" stroke-width="1.8"/>
+<polyline points="204,396.62 225,367.56 246,357.88 267,343.34 288,348.19 309,314.28 328,333.66 346,309.44 366,275.53 386,275.53 409,222.25 427,231.94 442,207.72 455,213.92 469,203.14 530,175.33 591,153.87 621,167.83 656,144.33" fill="none" stroke="#087460" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="396.62" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="225" cy="367.56" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="246" cy="357.88" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="267" cy="343.34" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="288" cy="348.19" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="309" cy="314.28" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="328" cy="333.66" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="346" cy="309.44" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="366" cy="275.53" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="386" cy="275.53" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="409" cy="222.25" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="427" cy="231.94" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="442" cy="207.72" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="455" cy="213.92" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="469" cy="203.14" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="530" cy="175.33" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="591" cy="153.87" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="621" cy="167.83" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<circle cx="656" cy="144.33" r="5.6" fill="#087460" stroke="#fff" stroke-width="1.8"/>
+<text x="171" y="286" fill="#b05023" text-anchor="middle" font-size="21" font-weight="700">23.5%</text>
+<text x="406" y="315" fill="#b05023" text-anchor="start" font-size="22" font-weight="700">双模型 v21 · 23.3%</text>
+<text x="162" y="395" fill="#087460" text-anchor="middle" font-size="20" font-weight="700">4.2%</text>
+<text x="660" y="123" fill="#087460" text-anchor="end" font-size="22" font-weight="700">v8.5 · 58.42%</text>
+<text x="318" y="249" fill="#087460" text-anchor="middle" font-size="21" font-weight="700">30.2%</text>
+<text x="66" y="454" fill="#526c64" text-anchor="start" font-size="20" font-weight="500">双模型先行</text>
+<text x="292" y="454" fill="#526c64" text-anchor="middle" font-size="20" font-weight="500">两条路线并行</text>
+<text x="662" y="454" fill="#526c64" text-anchor="end" font-size="20" font-weight="500">端到端继续训练 →</text>
+</g></svg><figcaption style="font-size:14px;line-height:1.7;color:#526c64">横轴按实验阶段排列，间距不代表时长。双模型取 v17 蒸馏前后、v18 和 v21 的评测。端到端从 v5 第 20 轮画起，早期每点 96 局，从第 1,800 轮起每点 4,096 局。两条路线用的开局不同，交点只表示大致趋势。</figcaption></figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v21 不开搜索时，600 局通关 140 局（23.3%）。端到端 v5 第 1,000 轮在另 96 个开局里赢了 22 局（22.9%），到第 1,060 轮赢了 29 局（30.2%）。<strong style="color:#152e2b;font-weight:700">从这里往后，图中端到端的每个评测点都高于双模型最后的无搜索成绩。</strong></p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">最后，我们选了端到端 v8.5 第 100 轮，让它从难度0一路挑战到难度10。<strong style="color:#152e2b;font-weight:700">它只在难度0训练过，从未用难度1至10的对局训练或微调。</strong>这次零样本挑战（zero-shot）全程用同一套权重，关闭搜索，打完一局也不会根据结果更新模型。</p>
+<figure id="story-challenge" style="margin:24px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 466" style="display:block;width:100%;height:auto" role="img" aria-labelledby="challenge-title challenge-desc">
+<title id="challenge-title">端到端 v8.5 零样本挑战（无搜索）</title><desc id="challenge-desc">难度0通关610局，难度1通关649局，难度2通关573局，难度3通关533局，难度4通关457局，难度5通关412局，难度6通关418局，难度7通关362局，难度8通关242局，难度9通关84局，难度10通关3局。各难度均为 1,000 局。</desc><g font-family="system-ui,sans-serif">
+<text x="4" y="27" fill="#183f36" text-anchor="start" font-size="25" font-weight="700">各难度整局通关率</text>
+<text x="675" y="26" fill="#526c64" text-anchor="end" font-size="20" font-weight="500">每档 1,000 局 · 无搜索</text>
+<text x="88" y="70" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度0</text>
+<rect x="106" y="53" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="53" width="420.9" height="20" rx="2" fill="#b05023"/>
+<text x="660" y="71" fill="#b05023" text-anchor="end" font-size="23" font-weight="700">61.0%</text>
+<text x="88" y="107" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度1</text>
+<rect x="106" y="90" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="90" width="447.81" height="20" rx="2" fill="#087460"/>
+<text x="660" y="108" fill="#087460" text-anchor="end" font-size="23" font-weight="700">64.9%</text>
+<text x="88" y="144" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度2</text>
+<rect x="106" y="127" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="127" width="395.37" height="20" rx="2" fill="#087460"/>
+<text x="660" y="145" fill="#087460" text-anchor="end" font-size="23" font-weight="700">57.3%</text>
+<text x="88" y="181" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度3</text>
+<rect x="106" y="164" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="164" width="367.77" height="20" rx="2" fill="#087460"/>
+<text x="660" y="182" fill="#087460" text-anchor="end" font-size="23" font-weight="700">53.3%</text>
+<text x="88" y="218" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度4</text>
+<rect x="106" y="201" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="201" width="315.33" height="20" rx="2" fill="#087460"/>
+<text x="660" y="219" fill="#087460" text-anchor="end" font-size="23" font-weight="700">45.7%</text>
+<text x="88" y="255" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度5</text>
+<rect x="106" y="238" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="238" width="284.28" height="20" rx="2" fill="#087460"/>
+<text x="660" y="256" fill="#087460" text-anchor="end" font-size="23" font-weight="700">41.2%</text>
+<text x="88" y="292" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度6</text>
+<rect x="106" y="275" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="275" width="288.42" height="20" rx="2" fill="#087460"/>
+<text x="660" y="293" fill="#087460" text-anchor="end" font-size="23" font-weight="700">41.8%</text>
+<text x="88" y="329" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度7</text>
+<rect x="106" y="312" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="312" width="249.78" height="20" rx="2" fill="#087460"/>
+<text x="660" y="330" fill="#087460" text-anchor="end" font-size="23" font-weight="700">36.2%</text>
+<text x="88" y="366" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度8</text>
+<rect x="106" y="349" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="349" width="166.98" height="20" rx="2" fill="#087460"/>
+<text x="660" y="367" fill="#087460" text-anchor="end" font-size="23" font-weight="700">24.2%</text>
+<text x="88" y="403" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度9</text>
+<rect x="106" y="386" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="386" width="57.96" height="20" rx="2" fill="#087460"/>
+<text x="660" y="404" fill="#087460" text-anchor="end" font-size="23" font-weight="700">8.4%</text>
+<text x="88" y="440" fill="#183f36" text-anchor="end" font-size="21" font-weight="500">难度10</text>
+<rect x="106" y="423" width="449" height="20" rx="2" fill="#e5ede8"/>
+<rect x="106" y="423" width="2.07" height="20" rx="2" fill="#087460"/>
+<text x="660" y="441" fill="#087460" text-anchor="end" font-size="23" font-weight="700">0.3%</text>
+</g></svg><figcaption style="font-size:14px;line-height:1.7;color:#526c64">橙色是训练过的难度，绿色是首次挑战的难度。另取 1,000 个新开局，每个开局在每档难度只打一次。难度0的 61.0% 和上图的 58.42% 来自同一个模型，换了测试开局。</figcaption></figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">难度3仍有过半的对局能通关。到难度10，最后要连赢两场 Boss 战。1,000 局里有 84 局赢了第一场，<strong style="color:#9a401e;font-weight:700">只有 3 局连第二场也赢了</strong>。</p>
+<figure class="game-scene" style="margin:24px 0">
+<img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/f3af7cb9693b9c4b6a7555227db3fef943db3992/ss_f3af7cb9693b9c4b6a7555227db3fef943db3992.1920x1080.jpg?t=1797608977" width="1920" height="1080" loading="lazy" alt="铁甲战士持剑攻击敌人，画面下方是本回合手牌" style="display:block;width:100%;height:auto;border-radius:5px">
+<figcaption style="color:#526c64;font-size:14px;line-height:1.7;margin-top:7px">铁甲战士的一回合。模型每打出一张牌，都要根据新的局面再选下一步。　<a href="https://store.steampowered.com/app/2868840/Slay_the_Spire_2/" style="color:#186c5e;text-decoration:underline">Steam 官方截图</a></figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">一局《杀戮尖塔 2》分三幕。玩家从一副很弱的牌开始，一边爬塔，一边往牌组里加牌。每幕最后都要打 Boss，输了就得从第一幕重新开始。这使得它成为了一个很理想的实验对象：</p>
+<ul>
+<li><strong>长期目标有时和眼前的目标冲突。</strong>选路时，玩家需要决定要不要绕路多打一场精英战。这一战可能要多掉 10 点血，但赢来的遗物可能让接下来的战斗都轻松一些。</li>
+<li><strong>资源管理（resource management）。</strong>现在用掉一瓶药水，能少掉 10 点血。可下一场就是 Boss 战，玩家要不要把这瓶药水留到那时再用？</li>
+<li><strong>部分可观测性（partial observability）。</strong>刚洗完牌，玩家知道抽牌堆里有哪些牌，却不知道下一张会抽到什么。模型也得在这种情况下决定，要不要花掉最后一点能量来抽牌。</li>
+<li><strong>延迟奖励（delayed reward）。</strong>第一幕拿的一张牌，可能直到第三幕才发挥关键作用。模型要怎样从最终的胜利中学到，几百步之前选这张牌有多大价值？</li>
+</ul>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">实际做起实验来，还有几个方便的地方。</p>
+<ul>
+<li><strong>回合制游戏不需要实时操作。</strong>模型可以用 1 毫秒直接选一个动作，也可以花 10 秒搜索不同的出牌顺序。游戏会停在同一个局面等它做决定，方便我们比较多花这些时间能多赢多少局。</li>
+<li id="story-simulator"><strong>有现成的开源模拟器。</strong>用 <a href="https://github.com/ullnorse/spireborn" style="color:#186c5e;text-decoration:underline">Spireborn</a> 就能从第一层一直打到第三幕，省去了自己实现整套游戏规则的工夫。</li>
+<li><strong>模型自己就能玩。</strong>这是个单人游戏，敌人按游戏规则行动。哪怕没有一局高手录像，也不用先训练一个对手，模型自己打完第一局就有了训练数据。</li>
+</ul>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">两条训练路线起初还有过交集。最早尝试<strong style="color:#152e2b;font-weight:700">用一个模型打完整局</strong>时，我先让它模仿双模型。结果转到强化学习时，光是让它别忘掉已经学会的打法，就得额外花不少工夫。于是我又试了试从零开始训练。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">两条路线各自编号。<strong style="color:#152e2b;font-weight:700">双模型 v1</strong> 从训练战斗模型开始，后来加入负责选路和组牌的宏观模型。<strong style="color:#152e2b;font-weight:700">端到端 v1</strong> 从一开始就用同一个网络做所有决策。只讨论一条路线时，版本号简写为 v1、v2 等。</p>
+<details><summary>文章版本号与原始实验编号对照</summary>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">文章版本号</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">原始记录</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">双模型 v1–v6</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">阶段 1–6（阶段 3 暂缓）</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">双模型 v7–v21</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">迭代 1–15（It-01 至 It-15）</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">端到端 v1</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">F（此前的 A–E 为预实验）</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">端到端 v2–v8</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">F2–F8</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">端到端 v8.4、v8.5</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">F8 v4、F8 v5</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型的迭代编号加 6 就是文中的版本号。例如，迭代 9 对应双模型 v15。端到端 v8.4 和 v8.5 的小数点后是输入格式的版本号。原版 v8 沿用第 3 版输入，第五章列出了五版输入的对应关系。</p>
+</details>
+
+<h2 id="story-reward" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">一　双模型与人工奖励</h2>
+<div style="margin:26px 0 20px;color:#203b35;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums" id="dual-gains">
+<div style="margin:0 0 26px;border-top:2px solid #235c50" role="group" aria-label="单场胜率">
+<div style="background:#eaf1eb;color:#144f42;padding:9px 10px;font-size:16px;font-weight:650"><span style="float:right;font-size:12px;line-height:25px;font-weight:400;color:#4f665f">变化（百分点）</span><span style="display:inline-block;margin-right:12px;color:#a04726;font:italic 18px Georgia,serif">01</span>单场胜率</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v1</span>初始牌组打第一幕普通怪<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（500 场）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+30</b>70%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">100%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">胜 +1、负 −1。另试获胜时按掉血扣分。盲测限于训练见过的 13 种普通遭遇。</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v2</span>第一幕加入精英和 Boss<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（500 场）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+21.2</b>69.2%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">90.4%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">扩充牌池。胜利得分为 1 − 0.35 × 掉血量 ÷ 血量上限</div>
+</div>
+<div style="padding:9px;color:#586b64;font-size:13px;border-bottom:1px solid #dce3dd"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v3</span>实机助手（暂缓），未评测</div>
+</div>
+<div style="margin:0 0 26px;border-top:2px solid #235c50" role="group" aria-label="第一幕通过率">
+<div style="background:#eaf1eb;color:#144f42;padding:9px 10px;font-size:16px;font-weight:650"><span style="float:right;font-size:12px;line-height:25px;font-weight:400;color:#4f665f">变化（百分点）</span><span style="display:inline-block;margin-right:12px;color:#a04726;font:italic 18px Georgia,serif">02</span>第一幕通过率</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v4</span>战斗模型配合留药规则<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（140 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+28.6</b>7.1%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">35.7%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">沿用 v2，留药由规则控制</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v5</span>宏观模型接手选路和组牌<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（140 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+41.4</b>35.7%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">77.1%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">每爬一层 +0.03，过第一幕 +1.5，另按剩余血量加分</div>
+</div>
+</div>
+<div style="margin:0 0 26px;border-top:2px solid #235c50" role="group" aria-label="第二幕通过率">
+<div style="background:#eaf1eb;color:#144f42;padding:9px 10px;font-size:16px;font-weight:650"><span style="float:right;font-size:12px;line-height:25px;font-weight:400;color:#4f665f">变化（百分点）</span><span style="display:inline-block;margin-right:12px;color:#a04726;font:italic 18px Georgia,serif">03</span>第二幕通过率</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v6</span>宏观训练拓展到三幕<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#af4825;font-weight:650">−1</b>6%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">5%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">过前两幕分别 +0.8、+1.2，通关 +2.5，另有血量分</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v7</span>补充后两幕战斗样本<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#53655f;font-weight:600">0</b>5%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">5%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">战败也看打掉了敌人多少血，最多补回 0.3 分</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v8</span>精英战和 Boss 战开启搜索<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+5</b>5%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">10%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">只在出牌时搜索，不改训练奖励</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v9</span>补充事件和 Boss 能力信息<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+12</b>5%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">17%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">沿用三幕进度奖励，补充模型能看到的信息</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v10</span>调整组牌、营火和 Boss 训练<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+6</b>17%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">23%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">血量至少一半时选升级 +0.07，达到 85% 仍休息 −0.05</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v11</span>扩充遗物信息，细化删牌选择<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+4</b>23%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">27%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">半血以上点升级 +0.06，取消只扣 0.03，可反复得分</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v12</span>修复营火升级奖励循环<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+8</b>27%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">35%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">打开菜单不计分，升级或删牌生效后才结算，取消 −0.08</div>
+</div>
+</div>
+<div style="margin:0 0 26px;border-top:2px solid #235c50" role="group" aria-label="整局通关率">
+<div style="background:#eaf1eb;color:#144f42;padding:9px 10px;font-size:16px;font-weight:650"><span style="float:right;font-size:12px;line-height:25px;font-weight:400;color:#4f665f">变化（百分点）</span><span style="display:inline-block;margin-right:12px;color:#a04726;font:italic 18px Georgia,serif">04</span>整局通关率</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v13</span>加强第二幕 Boss 战前准备<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+4</b>1%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">5%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">进入第二、三幕 Boss 战时，血量越高加分越多，最多 +0.15。打赢 Boss 不再因掉血扣分</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v14</span>调整卡牌和遗物估值<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#af4825;font-weight:650">−1</b>5%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">4%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">按选牌前后整副牌的估值变化调整奖励</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v15</span>战斗模型学习搜索结果<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+1</b>4%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">5%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">按搜索分差调整各动作的目标概率</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v16</span>按第三幕 Boss 战表现调整组牌<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#af4825;font-weight:650">−2</b>5%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">3%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">把卡牌对第三幕 Boss 战的估计价值计入牌组评分</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v17</span>宏观模型学习搜索结果<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（100 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+12</b>3%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">15%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">按预计通关率比较路线和选牌，用搜索选出的动作做示范</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v18</span>允许替换药水<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（6,000 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+0.90</b>21.68%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">22.58%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">固定模型，只切换能否换药</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v19</span>扩大搜索候选范围（A → B）<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（6,000 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#af4825;font-weight:650">−0.30</b>21.70%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">21.40%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">沿用搜索示范，改变参与比较的选项</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v20</span>从 B 继续训练一轮，KL 系数为 1<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（3,000 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#af4825;font-weight:650">−1.63</b>22.43%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">20.80%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">用新对局的搜索示范训练，限制策略偏离原模型</div>
+</div>
+<div style="padding:13px 9px;border-bottom:1px solid #dce3dd">
+<div style="font-size:15px;font-weight:600"><span style="margin-right:10px;color:#556d65;font-size:13px;font-weight:500;white-space:nowrap">双模型 v21</span>精英战和 Boss 战开启搜索<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（600 局）</span></div>
+<div style="margin:5px 0 0;font-size:16px;color:#586b64;white-space:nowrap"><b style="float:right;color:#067054;font-weight:650">+8.7</b>23.3%<span style="color:#85978e;margin:0 6px">→</span><strong style="color:#183b33;font-weight:650">32.0%</strong></div>
+<div style="margin-top:5px;color:#52665e;font-size:13px;line-height:1.65">不再训练，搜索时同时看能否获胜和掉血量</div>
+</div>
+</div>
+</div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v1 的 100% 只指这 500 场单独开打的盲测。铁甲战士使用初始牌组，敌人来自难度0的第一幕 Overgrowth 中训练时见过的 13 种普通遭遇，测试换了随机种子。手写规则赢了 350 场，战斗模型赢了 500 场。v2 换了一套考题，包含 200 场普通战、150 场精英战和 150 场 Boss 战。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">各项成绩反映整组改动的效果，无法单独归因于奖励变化。每项实验都在同一批开局上比较，双模型 v1、v2、v4 均以手写战斗规则为对照。双模型 v8 和 v21 比较开关搜索。v9 与 v7 的无搜索版本比较。双模型 v18 至 v21 使用开发集，各行单独比较。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v4 和 v5 用的是同一批 140 张地图。先把出牌交给战斗模型，配合留药规则，多了 40 局通过第一幕。再把选路、组牌等决策交给宏观模型，又多了 58 局。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">同样是让模型学习搜索选出的动作，在各自的 100 局盲测里，改战斗模型多通关了 1 局，改宏观模型多通关了 12 局。第三章会展开这两次实验。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">最初的两个模型以战斗为界分工。进入战斗后，<strong style="color:#152e2b;font-weight:700">战斗模型</strong>决定出哪张牌、打哪个敌人。离开战斗后，选路、抓牌、逛商店、处理地图事件，都归<strong style="color:#152e2b;font-weight:700">宏观模型</strong>管。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这两个模型有点相互依赖。要练习出牌，得先有人组一副牌。要判断牌组得好不好，又得有人拿它去打。第一步最容易做的是把战斗以外的选择先写成规则。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">比如选路时，血量充足就倾向于多打精英，血量低就尽量找有营火的路线。如果营火只有休息和升级两个选项，血量不到六成就休息，否则升级。到了第 13 层，离 Boss 近了，血量不到七成半就休息。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这样就可以单独训练战斗模型了。最初只练第一幕的普通战，赢一场得 1 分，输一场得 −1 分。这里有个很容易发现的漏洞。只要能赢，挨几下打都无所谓，哪怕下一场战斗开始时只剩一点血。于是后续版本在获胜时还要按掉血量扣分。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这版模型能稳定击败第一幕的普通怪，在第二、三幕的表现较差。一个可能的原因是后两幕的牌组包含较多训练时未出现的牌。</p>
+<h3 id="story-macro" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">让模型接手选牌和选路</h3>
+<figure class="game-scene" style="margin:24px 0">
+<img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/18e8bda7bc4cdb37b90e0e2ce546967cbec87076/ss_18e8bda7bc4cdb37b90e0e2ce546967cbec87076.1920x1080.jpg?t=1797608977" width="1920" height="1080" loading="lazy" alt="涅奥在开局提供三个不同选项" style="display:block;width:100%;height:auto;border-radius:5px">
+<figcaption style="color:#526c64;font-size:14px;line-height:1.7;margin-top:7px">还没打第一场，就可以删一张牌、拿一张随机稀有牌，或用第一个宝箱换前三次卡牌奖励升级。　<a href="https://store.steampowered.com/app/2868840/Slay_the_Spire_2/" style="color:#186c5e;text-decoration:underline">Steam 官方截图</a></figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">接下来把练好的战斗模型固定下来。先让宏观模型接手战后选牌，其他事情照旧按规则办。再把选路和营火交给它，最后加上商店和事件。这样做有个好处。即使宏观模型从来没见过战斗中的手牌，也能通过每次换一副牌组之后的战绩来学习选牌。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在同样的 140 张地图上，使用手写规则时有 50 局通过第一幕（35.7%）。换成表现最好的宏观模型后，有 <strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">108 局通过第一幕（77.1%）</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这版宏观模型在营火<strong style="color:#9a401e;font-weight:700">始终选择休息，从未升级卡牌</strong>。由于训练在第一幕结束，评测无法反映少升级几张牌对后两幕的影响。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">改为连续训练三幕后，最早的两组盲测各打了 100 局，分别有 67 局和 70 局通过第一幕。打完第二幕只剩 4 局和 5 局，两组都没能通关。</p>
+<h3 id="story-act-two" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">把同一副牌交给不同的模型</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这里正好可以利用两个模型的分工。把同一副牌交给更强的战斗模型，看看能多赢几场。再反过来，固定出牌的模型，让另一个宏观模型来组牌。先试了前一种。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v7 增加了第二、三幕的战斗训练样本。沿用原宏观模型时，第二幕通过率仍为 5%（5/100）。双模型 v8 只在精英战和 Boss 战中加入出牌搜索，第二幕通过率提高到 10%（10/100）。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v9 的实验中，我们发现，问号事件的选项在预处理后只保留了序号。例如，两个事件的首个选项分别消耗金币和血量，模型收到的编号却相同。修复后，输入同时保留模拟器提供的事件标识和选项标识。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这个版本也补上了战斗模型原来认不出的后两幕状态。用同一个新版战斗模型，搭配旧宏观模型，100 局里有 11 局通过第二幕，换成重新训练的宏观模型，有 17 局通过。两组都没开搜索。</p>
+<h3 id="story-campfire" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">营火决策中的休息偏好</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">通关率低的时候，单看输掉的对局很难决定该改哪里。一个简单而有用的办法，是把每种选择出现的次数也数一遍。营火总共只给几个选项，最容易检查。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v9 打了 100 局，遇到 534 次营火决策。升级次数是零。先前只考第一幕时尚且可以用考核范围解释这个现象，现在已经练了三幕，模型还是一次都不升级。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">先看模型在营火看到了什么。铁甲战士的血量上限如果是 80，休息能回 30%，也就是 24 点。剩 30 点血时能回满这 24 点，剩 78 点血时只能回 2 点。输入里有血量和回血比例，算出这个差别还得靠网络自己。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">两种选择的收益也有时间差。休息立即改变血量，升级攻击牌的收益则取决于后续能否抽到这张牌，以及额外伤害能否缩短战斗。现有记录无法确定这种差异对休息偏好的影响。</p>
+<h3 id="story-healing" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">把实际能回的血量算给模型看</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v10 把这道算术题放进了输入预处理。现在剩 78 点血时，模型能直接读到两个数，实际回 2 点，浪费 22 点。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">为增加升级样本，双模型 v10 还引入两条规则。血量至少为上限的 50% 时，选择升级加 0.07 分。血量达到 85% 仍选择休息，扣 0.05 分。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这是个临时办法。能回 2 点血，是模拟器知道的事实。为了这 2 点血放弃一次升级值不值，要看下一场会遇到什么、手里的牌够不够用。后一个判断最终还是希望模型自己学会。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在相同的 100 张地图上复测，模型在 568 次营火选择里有 214 次选了升级。走到第三幕时，牌组里平均有 4.8 张升过级的牌，之前只有 2.8 张。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">固定双模型 v9 的战斗模型后，替换宏观模型使第二幕通过率从 17% 提高到 24%。双模型 v10 同时调整了抓牌和删牌的奖励，商店删牌次数从 4 次增加到 197 次。现有对照无法分离营火改动的独立贡献。</p>
+<h3 id="story-reward-loop" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">奖励投机（reward hacking）与营火升级循环</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v11 的营火操作中，选择升级的比例达到 98.5%。100 局游戏共记录了 <strong style="color:#9a401e;font-weight:700">19,225 次「升级」操作</strong>，远高于实际到达营火的次数。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">看一小段操作记录就能找到问题。打开升级菜单，取消，回到原来的营火。牌组没变，血量没变，又可以打开菜单了。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在血量至少还有一半时，打开菜单得 0.06 分，取消扣 0.03 分。做完这一圈，<strong style="color:#9a401e;font-weight:700">游戏回到原处，奖励多了 0.03 分</strong>。重复下去，100 局中有 13 局跑到了步数上限。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">强化学习里把这种现象叫作<strong style="color:#152e2b;font-weight:700">奖励投机（reward hacking）</strong>。我们想奖励的是「牌组里多了一张升级过的牌」，代码实际检查的是「点了一下升级」。双模型 v10 就有这个漏洞。回头看，统计升级按钮被点了多少次，连到底升了几张牌都回答不了。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v12 固定 v11 的战斗模型，继续训练宏观模型。只有在牌组中已升级的牌数增加后，程序才发放升级奖励。取消操作扣 0.08 分。商店删牌也改为在确认卡牌已移除后发放奖励。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在相同的 100 张地图上复测，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">超时从 13 局降至 0 局</strong>。616 次营火决策中有 242 次选择升级。关闭搜索后，第一幕通过率从 72% 提高到 88%，第二幕通过率从 27% 提高到 35%，三幕通关率为 1%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">固定阈值还会造成奖励跳变。例如，血量上限为 80 时，同一张攻击牌在剩余 40 点血时升级可得 0.08 分，剩余 39 点血时只能得 0.02 分。两种局面的实际收益差异未必与分值差异相符。</p>
+<h2 id="story-goals" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">二　端到端训练的尝试（v1–v5）</h2>
+<div style="margin:26px 0 20px;color:#203b35;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums" id="end-to-end-gains">
+<div style="margin:0 0 26px;border-top:2px solid #235c50">
+<div style="background:#eaf1eb;color:#144f42;padding:9px 10px;font-size:16px;font-weight:650">训练期间的三幕通过率</div>
+<div style="padding:9px;color:#586b64;font-size:13px;border-bottom:1px solid #dce3dd">预实验先模仿双模型，再用整局输赢训练。端到端 v1 从零开始训练。</div>
+<div style="padding:9px;color:#586b64;font-size:13px;border-bottom:1px solid #dce3dd">三幕通过率都以全部开局为分母。第三幕通过率就是整局通关率。每格按「起始 → 结束」排列。</div>
+<table aria-label="v1 至 v5 各训练时段的三幕通过率" style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<thead><tr><th scope="col" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通过第一幕</th><th scope="col" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通过第二幕</th><th scope="col" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通过第三幕</th></tr></thead>
+<tbody>
+<tr><th scope="rowgroup" colspan="3" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端 v1　按上一轮的中位楼层设定目标<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（第 1 轮与第 95 轮，各 256 局）</span></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.00% → <b>29.69%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.00% → <b>0.00%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.00% → <b>0.00%</b></span></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" colspan="3" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端 v2　集中练习打赢第一幕 Boss<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（第 1 轮与第 21 轮，各 256 局）</span></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">21.09% → <b>53.52%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.00% → <b>3.13%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.00% → <b>0.00%</b></span></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" colspan="3" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端 v3　集中练习打赢第二幕 Boss<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（第 1–10 轮与第 26–35 轮，各 5,120 局）</span></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">77.13% → <b>66.04%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">16.45% → <b>12.38%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.61% → <b>0.51%</b></span></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" colspan="3" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端 v4　每局分配一个阶段目标<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（第 1–10 轮与第 31–40 轮，各 5,120 局）</span></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">75.68% → <b>77.62%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">15.88% → <b>19.84%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">0.61% → <b>1.25%</b></span></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" colspan="3" style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端 v5　每局都记录通关结果<span style="white-space:nowrap;font-size:13px;color:#586b64;font-weight:400">（第 1–50 轮与第 1708–1757 轮，各 25,600 局）</span></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">79.76% → <b>95.18%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">29.16% → <b>81.17%</b></span></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><span style="display:inline-block;font-size:clamp(10px,3vw,15px);white-space:nowrap;color:#304b43;font-variant-numeric:tabular-nums">2.49% → <b>36.47%</b></span></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型偶尔能打通三幕了，大约每 100 局能赢 1 到 3 局。这时候，我开始考虑另一种做法。能不能用一个端到端模型，把选路、抓牌、出牌都交给同一个网络，只根据最后有没有通关来给奖励？</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这样一来，我就不用事先规定在营火升级值多少分、战斗中多掉 10 点血该扣多少分。在继续改进双模型的同时，我也开始尝试端到端训练。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">最初的奖励规则很简单，<strong style="color:#152e2b;font-weight:700">打通三幕得 1 分，否则得 0 分</strong>。麻烦出在第一批数据里。一个刚初始化的网络几乎不可能打通三幕。第一场就输了，得 0 分。好不容易打到最后一战才输，还是 0 分。光看这一列数字，连哪一局打得比较好都分不出来。</p>
+<h3 id="story-imitation" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">使用双模型对局进行模仿学习</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">既然双模型已经能偶尔通关，我就先试了试模仿学习（imitation learning），用双模型打出来的对局作为训练数据，让端到端模型学习它在不同局面下的选择。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型在 256 局中只通关了 4 局。同一批数据，如果拿来学动作，就有九万多条示范。即使最终失败，前两幕的出牌和选路仍可作为示范。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">端到端模型在这批记录上训练了两个周期，耗时 59 秒。在同样的 60 张地图上，双模型通过第一幕 56 次。端到端模型每步选择概率最高的动作，通过第一幕 51 次，打通三幕 1 次。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">接下来撤掉示范，让模型自己玩，重新用整局的输赢来学习。第一幕通过率反而掉了下来。有一组实验使用固定的 60 张地图，每张重复三次。追加训练 4,096 局时，180 局评测中有 147 局通过第一幕。再训练 2,048 局后，<strong style="color:#9a401e;font-weight:700">通过第一幕的仅有 17 局</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">为了稳住第一幕的通过率，我先试着去掉鼓励模型探索的额外奖励，又试着限制每轮训练中策略的变化幅度。后来我让模型从同一个局面往下打四次，还专门从它自己赢过的对局里挑局面重打。限制策略变化后，第一幕的表现稳了不少，但这几种办法都没能让整局通关率持续提高。</p>
+<h3 id="story-scratch" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">用阶段性奖励从头训练</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">要让刚初始化的网络也能碰到一些 1，最简单的办法是先把得分条件改得容易些。比如先练打赢第一场。这样仍然不需要告诉它出了哪张牌该加多少分。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从这次实验开始，我们不再用双模型的对局做示范。这个从零开始训练的版本就是端到端 v1。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一轮训练的目标是过第一关，也就是打赢第一场战斗。赢了得 1 分，输了得 0 分，后面打到第几层都不影响这一轮的得分。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一批 256 局里，模型还没更新过一次参数，就有 238 局拿到了 1 分。打通三幕太难，奖励几乎全是 0。只打赢第一场又太容易，奖励几乎全是 1。更合适的目标介于两者之间，让每批对局里都有不少成功和失败的例子。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">让目标跟着模型的水平往后移，这种训练方式叫<strong style="color:#152e2b;font-weight:700">课程学习（curriculum learning）</strong>。具体做法是，模拟器在达标后继续运行，记录每局通过的最高楼层。下一轮的目标以这批楼层的中位数为基准。第一轮的中位数为第 4 层，因此第二轮通过第 4 层才得 1 分。第三轮的目标提高到第 5 层。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">再看掉血的问题。只练首战时，剩 1 点血和满血赢下来的奖励完全相同。把得分线挪到第 4 层，剩 1 点血的那一局很可能半路就结束了。奖励函数里没有出现过「血量」两个字，少掉血已经有了好处。</p>
+<h3 id="story-boss-gate" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">为什么训练目标在第 16 层停了 68 轮</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从第 28 轮到第 95 轮，训练目标连续 68 轮都是通过第 16 层。这里是第一幕最后一个营火，下一层就是 Boss 战。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">按前面的中位数规则，要把训练目标推到第 17 层，得先有超过一半的开局打赢第一幕 Boss。第 95 轮的 256 局里，有 211 局见到了 Boss，打赢的只有 76 局，占全部开局的 29.7%。按这个算法，下一轮的目标仍会是第 16 层。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">问题就出在这里。模型一走进 Boss 房间就拿到了 1 分。接下来<strong style="color:#9a401e;font-weight:700">打赢的 76 局和输掉的 135 局，得分完全一样</strong>。模拟器虽然打完了这场战斗，训练却只用达标前的记录。模型得先在半数以上的对局里打赢 Boss，才有机会从这场战斗的胜负中学习。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">找到原因后，我们决定降低开始练 Boss 战的门槛。第 95 轮已经有 211 局见到了 Boss，完全可以用这些对局来学怎么打赢它，不必等到第一幕通过率达到 50%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">因为选取训练目标的规则变了，我们从 v1 第 95 轮保存的模型另开了一条训练分支，叫作 v2。第一轮就把目标设为「击败第一幕 Boss」，打赢得 1 分，没打赢得 0 分。50% 这个门槛留到下一步用，等到至少一半的开局都能打赢 Boss，再把训练目标推进到第二幕。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v2 的前 21 轮里，每批 256 局中打赢第一幕 Boss 的局数<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">从 54 局升到 137 局（53.5%）</strong>。第 22 轮，训练目标进入第二幕。</p>
+<h3 id="story-mixed" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v4　按对局分配阶段目标</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v3 集中练习打赢第二幕 Boss。练到后期，能打进第三幕的对局反而少了。见到第二幕 Boss 后，模型的胜率一直在 31% 左右，但每 100 局能走到它面前的，从 53 局降到了 39 局。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们怀疑，目标推得太远，模型就很难判断前面哪些决定做对了。第一幕就输了，得 0 分。打过第一幕，差一点打赢第二幕 Boss，也得 0 分。模型在练后面几关时，可能把前面学会的打法也丢了。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">于是我们从 v3 第 20 轮另开了 v4 分支，让同一个模型同时练几个目标。每轮把对局分成四组，分别以打赢第一幕 Boss、到达第二幕 Boss、打赢第二幕 Boss 和到达第三幕 Boss 为目标。每局只看一个目标，完成得 1 分，否则得 0 分。这样，模型挑战后面几关的同时，也能继续练习前面的打法。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">比较 v4 前十轮和第 31 到 40 轮的训练记录，两组各有 5,120 局。进入第三幕的比例从 15.88% 升至 19.84%，整局通关率从 0.61% 升至 1.25%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v4 有个很浪费数据的地方。一局游戏开始时如果抽到了「打赢第一幕 Boss」，模拟器在第一幕结束后仍然会继续打。哪怕这局最后通了关，训练程序在更新策略时也只用到第一幕为止。后两幕最难采到的那些决策，已经花时间算过一遍，却全都用不上。</p>
+<h3 id="story-five-goals" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v5　让最后一战的输赢也算数</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v5 从 v4 第 131 轮接着练。<strong style="color:#152e2b;font-weight:700">目标是打通三幕。</strong>从这一版开始，每局都用最终的输赢更新模型。训练初期赢得少，程序也记下这局走到了哪里，让模型从没通关的对局里学到东西。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">比如两局都打到了第三幕 Boss 面前，一局输了，另一局赢了。假如 v4 给这两局分配的都是「打赢第一幕 Boss」，它收到的反馈完全一样。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">训练方式</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">输掉最终战</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">打赢最终战</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v4 只看第一幕</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第一幕通过</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第一幕通过</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 记录整局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">打到第三幕 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">通关</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一幕要不要打精英，可能一路影响到第三幕。到了最后一战，前面各幕的结果都已确定，接下来怎么出牌只影响能否通关。把很久之后的结果分给前面做过的决定，就是强化学习里的信用分配（credit assignment）问题。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">具体做法是让同一个网络估计各幕进度和最终通关的可能性。训练时，程序把每项实际结果和当时的预期作比较，加权合起来更新同一套出牌策略。整局通关的权重至少占 25%。</p>
+<h4 id="story-engine" style="font-size:17px;line-height:1.6;margin:25px 0 10px">端到端 v5 的训练基础设施优化</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v4 第 96 轮训练用了 150 秒，其中 105 秒都在采集对局。采集快结束时，GPU 平均利用率只有 14%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">到了 v5，我们用 12 个进程并行运行 264 个模拟器，把不同对局的决策凑成一批交给 GPU 计算，训练时还启用了 Bv16 混合精度。</p>
+<p id="story-timing" style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">同一张 RTX 4090，每轮同样打 512 局，v5 第 881 到 910 轮平均只用 32.6 秒采集对局，整轮耗时降到 61.4 秒，每小时能打约 3 万局。另一次128 局对照实验中，用 NumPy 批量处理数据替代部分 Python 循环，采集和训练的总耗时缩短了 13%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v5 是我第一次把端到端模型长时间练下去。每轮 512 局，一共跑了 1,800 轮，打了 <strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">921,600 局</strong>。</p>
+<figure id="story-f5-curve" style="margin:22px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" style="display:block;width:100%;height:auto" role="img" aria-label="端到端 v5 训练通关率（无搜索），前 50 轮为 2.49%，第 1,708 至 1,757 轮为 36.47%">
+<g fill="#506962" font-size="18" font-family="sans-serif">
+<text x="54" y="21" font-weight="bold" fill="#175e50">端到端 v5 训练通关率（无搜索）</text>
+<path d="M54 237H591" stroke="#d6e3df"/><text x="46" y="243" text-anchor="end">0%</text>
+<path d="M54 187H591" stroke="#d6e3df"/><text x="46" y="193" text-anchor="end">10%</text>
+<path d="M54 137H591" stroke="#d6e3df"/><text x="46" y="143" text-anchor="end">20%</text>
+<path d="M54 87H591" stroke="#d6e3df"/><text x="46" y="93" text-anchor="end">30%</text>
+<path d="M54 37H591" stroke="#d6e3df"/><text x="46" y="43" text-anchor="end">40%</text>
+<text x="54.0" y="264" text-anchor="middle">50 轮</text>
+<text x="195.6" y="264" text-anchor="middle">500 轮</text>
+<text x="352.9" y="264" text-anchor="middle">1,000 轮</text>
+<text x="510.2" y="264" text-anchor="middle">1,500 轮</text>
+<text x="591.0" y="264" text-anchor="middle">1,757 轮</text>
+<polygon points="54,237 54.0,224.6 57.1,223.3 60.3,221.6 63.4,219.9 66.6,218.7 69.7,218.8 72.9,219.2 76.0,218.4 79.2,216.7 82.3,214.7 85.5,211.5 88.6,207.5 91.8,205.9 94.9,203.7 98.0,201.6 101.2,199.7 104.3,198.7 107.5,196.7 110.6,194.5 113.8,193.9 116.9,194.3 120.1,193.7 123.2,192.0 126.4,191.0 129.5,190.3 132.6,187.2 135.8,184.2 138.9,183.6 142.1,182.5 145.2,180.0 148.4,179.0 151.5,178.2 154.7,175.1 157.8,173.2 161.0,171.5 164.1,168.8 167.3,165.1 170.4,165.4 173.5,164.5 176.7,163.7 179.8,163.0 183.0,164.5 186.1,162.7 189.3,162.4 192.4,161.4 195.6,161.4 198.7,159.6 201.9,159.5 205.0,159.3 208.1,157.4 211.3,157.4 214.4,158.3 217.6,158.3 220.7,157.4 223.9,157.3 227.0,157.8 230.2,158.6 233.3,157.6 236.5,156.9 239.6,158.6 242.8,155.6 245.9,152.0 249.0,150.4 252.2,147.0 255.3,143.2 258.5,143.2 261.6,141.8 264.8,140.8 267.9,141.8 271.1,142.1 274.2,140.2 277.4,141.7 280.5,141.5 283.6,140.3 286.8,140.5 289.9,141.5 293.1,138.2 296.2,137.7 299.4,136.0 302.5,132.5 305.7,130.1 308.8,130.5 312.0,127.9 315.1,127.5 318.3,127.4 321.4,125.6 324.5,123.4 327.7,123.0 330.8,124.7 334.0,125.0 337.1,126.3 340.3,127.4 343.4,124.0 346.6,119.9 349.7,118.1 352.9,116.1 356.0,114.6 359.1,117.4 362.3,118.6 365.4,120.8 368.6,122.7 371.7,122.4 374.9,123.3 378.0,126.5 381.2,129.1 384.3,127.1 387.5,126.6 390.6,124.4 393.8,120.0 396.9,113.9 400.0,112.4 403.2,110.0 406.3,108.4 409.5,105.2 412.6,103.8 415.8,101.5 418.9,99.7 422.1,95.4 425.2,94.5 428.4,93.0 431.5,90.3 434.7,88.6 437.8,89.7 440.9,90.1 444.1,87.6 447.2,85.1 450.4,82.8 453.5,80.7 456.7,78.9 459.8,79.7 463.0,80.9 466.1,80.6 469.3,81.9 472.4,77.8 475.5,73.9 478.7,73.9 481.8,72.2 485.0,65.7 488.1,65.3 491.3,63.7 494.4,63.1 497.6,64.4 500.7,67.6 503.9,67.0 507.0,70.6 510.2,68.6 513.3,66.8 516.4,69.3 519.6,76.9 522.7,76.1 525.9,77.6 529.0,79.4 532.2,75.5 535.3,70.0 538.5,71.6 541.6,71.4 544.8,68.0 547.9,67.8 551.0,65.8 554.2,60.7 557.3,56.2 560.5,55.9 563.6,54.9 566.8,52.3 569.9,49.0 573.1,50.5 576.2,51.3 579.4,49.5 582.5,49.6 585.7,53.9 588.8,54.3 591.0,54.6 591,237" fill="#147667" opacity=".09"/>
+<polyline points="54.0,224.6 57.1,223.3 60.3,221.6 63.4,219.9 66.6,218.7 69.7,218.8 72.9,219.2 76.0,218.4 79.2,216.7 82.3,214.7 85.5,211.5 88.6,207.5 91.8,205.9 94.9,203.7 98.0,201.6 101.2,199.7 104.3,198.7 107.5,196.7 110.6,194.5 113.8,193.9 116.9,194.3 120.1,193.7 123.2,192.0 126.4,191.0 129.5,190.3 132.6,187.2 135.8,184.2 138.9,183.6 142.1,182.5 145.2,180.0 148.4,179.0 151.5,178.2 154.7,175.1 157.8,173.2 161.0,171.5 164.1,168.8 167.3,165.1 170.4,165.4 173.5,164.5 176.7,163.7 179.8,163.0 183.0,164.5 186.1,162.7 189.3,162.4 192.4,161.4 195.6,161.4 198.7,159.6 201.9,159.5 205.0,159.3 208.1,157.4 211.3,157.4 214.4,158.3 217.6,158.3 220.7,157.4 223.9,157.3 227.0,157.8 230.2,158.6 233.3,157.6 236.5,156.9 239.6,158.6 242.8,155.6 245.9,152.0 249.0,150.4 252.2,147.0 255.3,143.2 258.5,143.2 261.6,141.8 264.8,140.8 267.9,141.8 271.1,142.1 274.2,140.2 277.4,141.7 280.5,141.5 283.6,140.3 286.8,140.5 289.9,141.5 293.1,138.2 296.2,137.7 299.4,136.0 302.5,132.5 305.7,130.1 308.8,130.5 312.0,127.9 315.1,127.5 318.3,127.4 321.4,125.6 324.5,123.4 327.7,123.0 330.8,124.7 334.0,125.0 337.1,126.3 340.3,127.4 343.4,124.0 346.6,119.9 349.7,118.1 352.9,116.1 356.0,114.6 359.1,117.4 362.3,118.6 365.4,120.8 368.6,122.7 371.7,122.4 374.9,123.3 378.0,126.5 381.2,129.1 384.3,127.1 387.5,126.6 390.6,124.4 393.8,120.0 396.9,113.9 400.0,112.4 403.2,110.0 406.3,108.4 409.5,105.2 412.6,103.8 415.8,101.5 418.9,99.7 422.1,95.4 425.2,94.5 428.4,93.0 431.5,90.3 434.7,88.6 437.8,89.7 440.9,90.1 444.1,87.6 447.2,85.1 450.4,82.8 453.5,80.7 456.7,78.9 459.8,79.7 463.0,80.9 466.1,80.6 469.3,81.9 472.4,77.8 475.5,73.9 478.7,73.9 481.8,72.2 485.0,65.7 488.1,65.3 491.3,63.7 494.4,63.1 497.6,64.4 500.7,67.6 503.9,67.0 507.0,70.6 510.2,68.6 513.3,66.8 516.4,69.3 519.6,76.9 522.7,76.1 525.9,77.6 529.0,79.4 532.2,75.5 535.3,70.0 538.5,71.6 541.6,71.4 544.8,68.0 547.9,67.8 551.0,65.8 554.2,60.7 557.3,56.2 560.5,55.9 563.6,54.9 566.8,52.3 569.9,49.0 573.1,50.5 576.2,51.3 579.4,49.5 582.5,49.6 585.7,53.9 588.8,54.3 591.0,54.6" stroke="#147667" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<circle cx="54.0" cy="224.6" r="5" fill="#147667"/><text x="54.0" y="208.6" text-anchor="start" fill="#175e50" font-weight="bold">2.49%</text>
+<circle cx="352.9" cy="116.1" r="5" fill="#147667"/><text x="352.9" y="100.1" text-anchor="middle" fill="#175e50" font-weight="bold">24.19%</text>
+<circle cx="591.0" cy="54.6" r="5" fill="#147667"/><text x="591.0" y="27" text-anchor="middle" fill="#175e50" font-weight="bold">36.47%</text>
+</g></svg>
+<figcaption>每个点统计截至该轮的最近 50 轮，共 25,600 局。训练期间模型持续更新，通关率从最初的 2.49% 升至第 1,757 轮的 36.47%。图中未包含最后 43 轮。</figcaption>
+</figure>
+<h2 id="story-curves" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">三　搜索与蒸馏：双模型的进一步优化</h2>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在端到端 v5 开始长时间训练的同时，我也在继续探索双模型的上限。这时候，主要的优化方向已经从人工设计奖励，转向了搜索和蒸馏。</p>
+<h3 id="story-dual-combat" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">用搜索改进战斗模型</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型 v14 开着搜索打了 1,000 局。472 局见到了最后一个 Boss，只有 71 局通关。有 401 局输在了最后一战。我们先从出牌顺序入手，看同一副牌还能多赢多少场。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">举个只用初始牌就能摆出来的局面。铁甲战士有 3 点能量，最后一个敌人还剩 17 点血，没有格挡，这回合要打你 12 点。手里有一张<strong style="color:#206351">痛击</strong>和一张<strong style="color:#206351">打击</strong>，都没升级。两张牌正好打完，先出哪张？</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">痛击</strong><br>造成 8 点伤害并给予 2 层易伤。易伤使敌人受到的攻击伤害增加 50%。<div style="clear:both"></div></section>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">出牌顺序</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">造成伤害</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">敌人行动前</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#206351">打击</strong> → <strong style="color:#206351">痛击</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">6 + 8 = 14</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">还剩 3 点血</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#206351">痛击</strong> → <strong style="color:#206351">打击</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">8 + 9 = 17</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">战斗结束</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一张牌只差 2 点伤害。把第二张也打出去，先施加易伤的好处才显出来。敌人没机会出手，这一回合也就省下了 12 点血。搜索可以在模拟器里把两个顺序都试完，再回来选第一张。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们另取1,940 场精英战和 Boss 战的开局，固定进战时的牌组、血量和药水，让模型在出牌前多试几种打法。战斗模型直接决策的胜率为 69.9%。扩大搜索范围、增加模拟次数后，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">胜率为 80.0%</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">每次出牌都试打几遍，代价是计算时间。我们<strong style="color:#152e2b;font-weight:700">把搜索试过的动作和得分存下来</strong>，当作示范去训练战斗模型，希望它下次直接出牌时也能选到更好的动作。这一步就是蒸馏。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><a href="https://arxiv.org/pdf/2501.12948" style="color:#186c5e;text-decoration:underline">DeepSeek-R1 的技术报告</a>里也提到了类似的思路。研究团队让模型对同一道题给出多种解法，从中挑出答案正确、推理清晰的解法，再用这些示范去训练更小的模型。放到《杀戮尖塔》里，我们让搜索程序在同一个局面下试几种打法，再让战斗模型学习其中表现更好的选择。</p>
+<h4 id="story-soft-targets" style="font-size:17px;line-height:1.6;margin:25px 0 10px">搜索分差与蒸馏目标</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">设想有两段搜索记录。一段里先攻击只比先防御好一点，另一段里先防御就会输。如果只把排名第一的动作存下来，训练程序看到的答案完全一样，都是先攻击。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一版蒸馏就这么做。两轮以后，连原本和搜索意见一致的那些局面，都有 7.5% 改选了别的动作。这里有个值得试的改动。既然两个分数都已经算出来了，分差很小时，能不能让模型少改一点？</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">假设模型原先有七成概率先攻击，三成先防御。现在按搜索得分给每个概率乘一个系数，得分越高，系数越大。最后再把它们按比例缩放，让总和回到 1。如果两种打法得分相同，乘的系数就一样，结果仍然是七三开。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">写成公式，原来的概率是 p，想让模型学到的新概率是 q。对每个动作 <i>a</i>，有</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><i>q</i>(<i>a</i>) ∝ <i>p</i><sub>old</sub>(<i>a</i>) exp(<i>Q</i><sub>search</sub>(<i>a</i>) / τ)</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这里的 ∝ 表示还差最后那步缩放。Q 是搜索给动作打的分，τ 决定对分差有多敏感。举个例子，如果防御的系数是攻击的两倍，原来的 7∶3 就变成了 7∶6。搜索更看好防御，模型也可以先把防御的概率从 30% 调到约 46%，不必一下子改成每次都防御。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><a href="https://arxiv.org/pdf/2305.18290#page=4" style="color:#186c5e;text-decoration:underline">DPO 论文</a>讨论了一个很像的问题。希望语言模型更偏向高分回答，同时又不想让它偏离原来的模型太远。论文的公式（4）给出了这样一个解。给定问题 <i>x</i>，回答 <i>y</i> 的最优概率满足</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">π<sup>*</sup>(<i>y</i> | <i>x</i>) ∝ π<sub>ref</sub>(<i>y</i> | <i>x</i>) exp(<i>r</i>(<i>x</i>, <i>y</i>) / β)</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">把上面两行公式对着看，原来的出牌概率对应参考语言模型生成这个回答的概率，搜索得分对应回答的奖励。相似之处到这里为止。DPO 从人们更喜欢哪份回答这类比较中学习。游戏里已经有了搜索打出的分数，可以直接算出希望模型学到的概率。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">改用这套方法后，原先和搜索意见一致的局面里，模型改变选择的比例<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">从 7.5% 降到了 4.4%</strong>。关掉搜索，重打那 1,940 场精英战和 Boss 战，蒸馏前的单场胜率是 69.9%。经过两轮蒸馏，只学得分最高那一步的版本胜率是 73.2%，按分差调整概率的版本是 74.1%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">整局盲测固定宏观模型并关闭搜索，蒸馏前后的战斗模型分别在同一批 100 张地图上从第一层开始。打过第一幕的从 82 局增加到 91 局，打过第二幕的从 44 局增加到 49 局。最后打通三幕的只多了 1 局，通关率从 4% 变成了 5%。</p>
+<h3 id="story-dual-macro" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">宏观模型怎样学习选路和抓牌</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在第三幕 Boss 战中，蒸馏前后的胜率分别为 10.7% 和 15.7%。固定开局的测试无法改变进战时的牌组、遗物和血量。为评估战前准备的影响，下一组实验固定战斗模型，改进宏观模型。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">选牌时多了一个出牌搜索里不那么显眼的问题。拿了不同的牌，往下打四层，一边可能多剩 10 点血，另一边可能多拿到一件遗物。接下来用什么比较这两份存档？</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">为此，我们又训练了一个价值模型。给它看三万局游戏里的记录，输入是当时的牌组、遗物和血量等信息，拿后来有没有通关做答案。练好以后，给它一份没打完的存档，它就能估计从这里继续玩有多大机会通关。</p>
+<p id="story-search" style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这样，从同一份战后存档出发，三张候选牌各拿一次，<strong style="color:#152e2b;font-weight:700">每个选项往下打四层，重复 12 次</strong>。四层之后还没打完的对局，就由价值模型估分。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在相同的 420 张地图上，宏观模型直接决策的通关率为 5.0%，在低置信度局面启用搜索后为 9.05%。双模型 v17 使用搜索结果蒸馏宏观模型。每轮蒸馏后关闭搜索，另打 3,000 局。第五轮通关率为 23.5%，第六轮为 23.4%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回到第一章那批固定的 100 张盲测地图。关闭搜索，战斗模型保持不变，只替换宏观模型，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">通关数从 3 局增加到 15 局</strong>。这次多赢了 12 局。前面两轮战斗蒸馏多赢了 1 局。两次实验的起点不同，不能据此断定改进组牌总比改进出牌更有效。</p>
+<h3 id="story-removal-search" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">删牌三选一，三个选项都是打击</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">早期的双模型删掉<strong style="color:#206351">打击</strong>能得分，牌组里还有打击却删了<strong style="color:#206351">防御</strong>就要扣分。到了双模型 v18，这条奖励已经取消，改由搜索比较删哪张牌更好。可搜索最多只试模型排在前面的三个选项，同名牌的每一张都占一个位置。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们翻了 3,000 局搜索记录，只看第一幕里两种牌都能删、也确实启动了搜索的局面。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">删牌时实际比较了什么</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">次数</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">两种牌都能删的搜索</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,479</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">三个候选全是<strong style="color:#206351">打击</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,471</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">同时比较过<strong style="color:#206351">打击</strong>和<strong style="color:#206351">防御</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#9a401e;font-weight:700">0</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">如果第一幕第一次要删未升级的打击时，改删一张未升级的防御，之后让原模型接着打，结果会怎样？6,000 局里有 2,835 局符合条件。323 局由负转胜，275 局由胜转负，总通关数从 1,391 增至 1,439。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">多赢的 48 局还不足以定出一条通用的删牌顺序。这里更值得留意的是，<strong style="color:#152e2b;font-weight:700">旧模型决定了搜索能看到哪些选项</strong>。删防御连候选都进不去，搜索也就没机会教模型改掉这个习惯。</p>
+<h4 id="story-dual-search-scope" style="font-size:17px;line-height:1.6;margin:25px 0 10px">把搜索从 Boss 战扩展到精英战</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双模型随后增加了替换药水的能力。双模型 v21 固定两个模型的参数，在同一批 600 张开发用地图上比较三种搜索设置。双模型直接决策能通关 140 局（23.3%），只在 Boss 战用搜索能通关 182 局（30.3%），精英战也用搜索则能通关 192 局（32.0%）。</p>
+<h3 id="story-f5-results" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px"><span id="story-f5-resume">双模型 v21 与端到端 v5 的通关率对照</span></h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">再看同时训练的端到端模型。我们固定端到端 v5 第 1,757 轮的参数，关闭搜索，用铁甲战士在难度0下独立评测 128 局。端到端 v5 通关了 42 局，通关率为 32.8%。该结果接近双模型开启精英战和 Boss 战搜索时的 32.0%。由于评测使用了不同的地图，两组数据不足以判断哪种方案更强。</p>
+<h3 id="story-bitter-lesson" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">从营火升级看《The Bitter Lesson》</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回头看双模型的训练代码，有个变化很有意思。它一直保留了两个网络，最早用来教这两个网络做决定的人工奖励却陆续删掉了。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">拿掉血惩罚来说。在训练用的难度0下，打赢第一幕的 Boss 时还剩 1 点血，还是剩 50 点血，进入第二幕都会回满血。双模型 v13 取消了 Boss 战获胜时的掉血惩罚，胜利统一得 1 分。普通战和精英战仍保留掉血惩罚。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">宏观模型最初根据当前血量和营火操作直接计分。改用搜索蒸馏后，搜索根据后续通关概率和预计到达的楼层比较休息与升级，宏观模型学习搜索选出的动作。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">营火的例子很像 Rich Sutton 在 <a href="https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf" style="color:#186c5e;text-decoration:underline">《The Bitter Lesson》</a> 里讨论的情形。最初要由人定下剩多少血时升级能加几分。后来有了更多计算量，双模型可以把休息和升级都试一遍，端到端 v5 可以从大量对局里学。两种方法都省去了给升级手工定价这一步。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">到这里，端到端 v5 只靠一个网络直接做决定，通关率已经接近双模型加搜索的成绩。接下来我把主要精力放在端到端模型上，想弄清楚它还有哪些地方可以改进。</p>
+<figure id="story-dual-win-rates" style="margin:22px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 314" role="img" style="display:block;width:100%;height:auto" aria-label="难度0整局通关率。双模型无搜索 23.3%，仅搜索 Boss 战 30.3%，搜索精英战和 Boss 战 32.0%。端到端 v5 在另一批地图上无搜索 32.8%。">
+<g font-family="sans-serif" font-size="19" fill="#284d46">
+<text x="0" y="23" font-size="22" font-weight="bold">难度0整局通关率</text>
+<text x="0" y="63" font-weight="bold" fill="#147667">双模型 v21</text>
+<text x="596" y="63" text-anchor="end">同一批 600 局</text>
+<path d="M0 211H600" stroke="#c9d9d3"/>
+<text x="0" y="246" font-weight="bold" fill="#96501e">端到端 v5 · 第 1,757 轮</text>
+<text x="596" y="246" text-anchor="end">另测 128 局</text>
+<g transform="translate(0 96)">
+<text y="7">无搜索</text>
+<rect x="196" y="-11" width="224.00" height="22" rx="3" fill="#147667"/>
+<text x="596" y="7" text-anchor="end" font-weight="bold">23.3%</text>
+</g>
+<g transform="translate(0 138)">
+<text y="7">仅 Boss 战搜索</text>
+<rect x="196" y="-11" width="291.20" height="22" rx="3" fill="#147667"/>
+<text x="596" y="7" text-anchor="end" font-weight="bold">30.3%</text>
+</g>
+<g transform="translate(0 180)">
+<text y="7">精英战和 Boss 战搜索</text>
+<rect x="196" y="-11" width="307.20" height="22" rx="3" fill="#147667"/>
+<text x="596" y="7" text-anchor="end" font-weight="bold">32.0%</text>
+</g>
+<g transform="translate(0 282)">
+<text y="7">无搜索</text>
+<rect x="196" y="-11" width="315.00" height="22" rx="3" fill="#b8642d"/>
+<text x="596" y="7" text-anchor="end" font-weight="bold">32.8%</text>
+</g>
+</g></svg>
+<figcaption>在同一批地图上，双模型只搜 Boss 战比无搜索多通关 42 局，把搜索扩大到精英战又多通关 10 局。端到端 v5 使用另一批地图，不能据此判断两种模型的强弱。</figcaption>
+</figure>
+<h2 id="story-mechanics" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">四　如何评估模型的进步</h2>
+<h3 id="story-act-rates" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">最终 Boss 胜率连涨，整局通关率为什么反而跌了？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">端到端 v5 练到第 575 轮时，最近 25 轮比前 25 轮少通关了 84 局。可只看打到最终 Boss 的对局，胜率还在往上走。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">一局要通关，先得活着走到最终 Boss 面前，再打赢它。<strong style="color:#152e2b;font-weight:700">整局通关率就是这两个概率相乘。</strong></p>
+<figure id="story-act-flow" style="margin:24px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 472" style="display:block;width:100%;height:auto" role="img" aria-labelledby="act-flow-title act-flow-desc">
+<title id="act-flow-title">最终战胜率逐段上升，中间少了 494 局打到最终战，整局通关率短暂回落</title>
+<desc id="act-flow-desc">端到端 v5 连续三段训练，每段 12,800 局。进入最终战的局数为 7,507、7,013、7,579，最终战胜率为 27.0%、27.7%、27.8%，整局通关率为 15.8%、15.2%、16.5%。</desc>
+<g font-family="system-ui,sans-serif" fill="#203b35" text-anchor="middle">
+<rect x="255" y="0" width="165" height="465" rx="10" fill="#fcf0e4"/>
+<path d="M0 52H610 M0 230H610" fill="none" stroke="#c5d5cf" stroke-width="1.5"/>
+<text x="2" y="34" fill="#203b35" font-size="21" font-weight="700" text-anchor="start">训练轮次</text>
+<text x="2" y="93" fill="#203b35" font-size="21" font-weight="700" text-anchor="start">到达最终战</text>
+<text x="2" y="187" fill="#203b35" font-size="21" font-weight="700" text-anchor="start">最终战胜率</text>
+<text x="2" y="270" fill="#203b35" font-size="21" font-weight="700" text-anchor="start">整局通关率</text>
+<text x="2" y="123" fill="#506960" font-size="18" font-weight="400" text-anchor="start">占全部开局</text>
+<text x="2" y="215" fill="#506960" font-size="18" font-weight="400" text-anchor="start">只看进战后</text>
+<text x="2" y="299" fill="#506960" font-size="18" font-weight="400" text-anchor="start">占全部开局</text>
+<path d="M170 340.4 L337 391.0 L516 291.1" fill="none" stroke="#086d5c" stroke-width="5" stroke-linejoin="round"/>
+<text x="170" y="34" fill="#203b35" font-size="21" font-weight="650" text-anchor="middle">526–550</text>
+<text x="170" y="94" fill="#203b35" font-size="28" font-weight="750" text-anchor="middle">58.6%</text>
+<text x="170" y="123" fill="#506960" font-size="20" font-weight="500" text-anchor="middle">7,507 局</text>
+<text x="170" y="154" fill="#506960" font-size="24" font-weight="500" text-anchor="middle">×</text>
+<text x="170" y="188" fill="#086d5c" font-size="28" font-weight="750" text-anchor="middle">27.0%</text>
+<text x="170" y="222" fill="#506960" font-size="24" font-weight="500" text-anchor="middle">=</text>
+<circle cx="170" cy="340.4" r="9" fill="#086d5c" stroke="white" stroke-width="3"/>
+<text x="170" y="319.4" fill="#086d5c" font-size="32" font-weight="750" text-anchor="middle">15.8%</text>
+<text x="170" y="394.4" fill="#203b35" font-size="21" font-weight="500" text-anchor="middle">2,028 局</text>
+<text x="337" y="34" fill="#ad451e" font-size="21" font-weight="650" text-anchor="middle">551–575</text>
+<text x="337" y="94" fill="#ad451e" font-size="28" font-weight="750" text-anchor="middle">54.8%</text>
+<text x="337" y="123" fill="#ad451e" font-size="20" font-weight="500" text-anchor="middle">7,013 局</text>
+<text x="337" y="154" fill="#506960" font-size="24" font-weight="500" text-anchor="middle">×</text>
+<text x="337" y="188" fill="#086d5c" font-size="28" font-weight="750" text-anchor="middle">27.7%</text>
+<text x="337" y="222" fill="#506960" font-size="24" font-weight="500" text-anchor="middle">=</text>
+<circle cx="337" cy="391.0" r="9" fill="#ad451e" stroke="white" stroke-width="3"/>
+<text x="337" y="348.0" fill="#ad451e" font-size="32" font-weight="750" text-anchor="middle">15.2%</text>
+<text x="337" y="427.0" fill="#ad451e" font-size="21" font-weight="500" text-anchor="middle">1,944 局</text>
+<text x="516" y="34" fill="#203b35" font-size="21" font-weight="650" text-anchor="middle">576–600</text>
+<text x="516" y="94" fill="#203b35" font-size="28" font-weight="750" text-anchor="middle">59.2%</text>
+<text x="516" y="123" fill="#506960" font-size="20" font-weight="500" text-anchor="middle">7,579 局</text>
+<text x="516" y="154" fill="#506960" font-size="24" font-weight="500" text-anchor="middle">×</text>
+<text x="516" y="188" fill="#086d5c" font-size="28" font-weight="750" text-anchor="middle">27.8%</text>
+<text x="516" y="222" fill="#506960" font-size="24" font-weight="500" text-anchor="middle">=</text>
+<circle cx="516" cy="291.1" r="9" fill="#086d5c" stroke="white" stroke-width="3"/>
+<text x="516" y="270.1" fill="#086d5c" font-size="32" font-weight="750" text-anchor="middle">16.5%</text>
+<text x="516" y="345.1" fill="#203b35" font-size="21" font-weight="500" text-anchor="middle">2,110 局</text>
+<text x="337" y="455" fill="#ad451e" font-size="21" font-weight="700" text-anchor="middle">少赢 84 局</text>
+</g></svg>
+<figcaption>每段训练各 12,800 局。中间这段进入最终战的比例降到 54.8%，抵消了最终战胜率的提升。</figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">中间这段，<strong style="color:#9a401e;font-weight:700">少了 494 局打到最终 Boss 面前</strong>。多输的局里，第一幕占 90 局，第二幕占 <strong style="color:#9a401e;font-weight:700">352 局</strong>，第三幕见到 Boss 之前占 52 局。最大的缺口出在第二幕。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">接下来 25 轮，打进最终战的局数回到 7,579 局，整局通关率也升到 <strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">16.5%</strong>，超过了回落前的 15.8%。</p>
+<h4 id="story-late-game" style="font-size:17px;line-height:1.6;margin:25px 0 10px">为了打赢最后一战，前两幕吃了亏？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们当时有个假设。模型可能先学会了<strong style="color:#152e2b;font-weight:700">怎样组出一副能打赢最终 Boss 的牌</strong>，过了一阵才学会带着这样的牌组活过前两幕。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">比如战后选牌，一张攻击牌能帮你在下一场战斗的第一回合杀掉小怪，另一张能力牌要先花能量打出去，之后每回合才有收益。打十几个回合的 Boss 战，后者有时间把投入赚回来。可在第二幕遇到几个小怪同时攻击，起手抽到它，可能还没等到它起作用就已经掉了一大截血。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">按这个猜想，模型一开始拿了太多后期才有用的牌。后来它逐渐学会<strong style="color:#152e2b;font-weight:700">给眼前的战斗留够伤害和格挡</strong>，能走到最后一战的局数恢复了，之前为 Boss 战做的准备也保住了。两者加在一起，整局通关率就超过了回落前的水平。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">曲线符合这个猜想，但还有一种解释。第二幕淘汰了更多偏弱的牌组，剩下的本来就更容易赢。要分清这两种情况，可以让不同版本从同一批开局出发，到了最终战统一交给同一个模型接手，提前阵亡的局也算进去。反过来，固定进战存档、只换出牌的模型，就能单独看临场打法有没有进步。</p>
+<h3 id="story-benchmark" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px"><span id="story-opening">Ironclad Benchmark V1：第一套铁甲战士基准测试集</span></h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">有两版模型打了同样的 1,996 张地图。新版只比旧版多见到最终 Boss 三次，却多通关了 40 局。很容易猜测，新版学会打 Boss 了。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">但如果它学会的是提前留一瓶药，或者少往牌组里塞几张用不上的牌，也可能得到这个结果。分辨这两种解释，有一个简单的办法。<strong style="color:#152e2b;font-weight:700">把进战前的游戏存下来</strong>，让两个模型接手完全相同的牌组、血量和药水，再各打一遍。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">把这类能反复拿来考不同版本的测试放在一起，就有了一套基准测试（benchmark）。我们给铁甲战士做的第一版叫 Ironclad Benchmark V1，分六部分，分别考察整局通关、游戏机制、单回合战术、固定开局战斗、宏观决策和价值估计。评测使用铁甲战士，难度设为0，冻结模型参数，关闭搜索，每一步选择概率最高的动作。评测样本和答案不参与训练。</p>
+<h3 id="story-bench-runs" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">整局评测与固定开局对照</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">以 v5 之后的三代端到端模型为例。我们从 v6、v7 和 v8 各取两个版本，在同一批 2,000 张地图上进行评测。剔除任一版本出现超时的 4 张地图后，六个版本均完成了 1,996 局。整局通关率以这 1,996 局为分母，最终战胜率以各版本实际进入最终战的局数为分母。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">到达最终战</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关局数</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关率</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">最终战胜率</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v6 第 87 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,671</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">925</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">46.34%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">55.36%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v6 第 210 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,701</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">915</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">45.84%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">53.79%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v7 第 180 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,692</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">961</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">48.15%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.80%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v7 第 363 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,718</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,035</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">51.85%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">60.24%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 第 20 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,709</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,062</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">53.21%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">62.14%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 第 52 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,721</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,075</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">53.86%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">62.46%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">前面那 40 局的差距就出在 v8 第 52 轮和 v7 第 363 轮之间。把两个模型都赢或都输的地图划掉，剩下 650 张。其中 345 局只有 v8 赢，305 局只有 v7 赢。两数相减是 40，除以全部 1,996 局，差了 2.00 个百分点。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这也能看出为什么多赢 40 局还不能确定新版更强。两边有几百局胜负互换，净差相对小。按地图配对估计的差值有个 95% 置信区间，<strong style="color:#9a401e;font-weight:700">从 −0.45 到 +4.51 个百分点</strong>，里面还包括零。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">把起点从第一层移到最终 Boss 战前，再看这两个模型。我们从 v6 第 87 轮留下的 2,000 个战斗存档中，取出全部 450 个最终战存档。每个存档都让 v7 和 v8 各打一遍，双方接手时的牌组、血量、遗物和药水完全相同。</p>
+<figure id="story-boss-pairs" style="margin:22px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 334" style="display:block;width:100%;height:auto" role="img" aria-label="450 个相同的最终战存档中，两版都赢 238 场，都输 163 场。胜负不同的 49 场里，只有 v7 赢的有 26 场，只有 v8 赢的有 23 场。v7 共赢 264 场，v8 共赢 261 场。">
+<g font-family="sans-serif" font-size="20" fill="#284d46">
+<text x="10" y="25" font-weight="bold">同一批最终战存档 · 450 场</text>
+<text x="10" y="65">都赢 238 场</text>
+<text x="550" y="65" text-anchor="end">都输 163 场</text>
+<rect x="10" y="78" width="285.6" height="30" fill="#a4c9bb"/>
+<rect x="295.6" y="78" width="31.2" height="30" fill="#186c60"/>
+<rect x="326.8" y="78" width="27.6" height="30" fill="#a95126"/>
+<rect x="354.4" y="78" width="195.6" height="30" fill="#d8dfdc"/>
+<path d="M295.6 112L10 180H550L354.4 112Z" fill="#edf2ef"/>
+<path d="M295.6 112L10 180M354.4 112L550 180" stroke="#9aafa6" fill="none"/>
+<text x="288" y="166" text-anchor="middle" font-weight="bold">胜负不同的 49 场</text>
+<rect x="10" y="180" width="286.53" height="46" fill="#186c60"/>
+<rect x="296.53" y="180" width="253.47" height="46" fill="#a95126"/>
+<g fill="white" text-anchor="middle" font-weight="bold">
+<text x="153" y="210">只有 v7 赢 · 26 场</text>
+<text x="423" y="210">只有 v8 赢 · 23 场</text>
+</g>
+<g font-weight="bold">
+<text x="10" y="267" fill="#186c60">v7 第 363 轮</text>
+<text x="10" y="308" fill="#a95126">v8 第 52 轮</text>
+</g>
+<g text-anchor="end">
+<text x="550" y="267">238 + 26 = 264 胜（58.7%）</text>
+<text x="550" y="308">238 + 23 = 261 胜（58.0%）</text>
+</g>
+</g></svg>
+<figcaption>上图按全部 450 场计算，下图只放大胜负不同的 49 场。两版在另外 401 场中的胜负相同。查看配对记录</figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从第一层开始，v8 比 v7 <strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">多通关 40 局</strong>。换成相同的最终战存档，v8 反而<strong style="color:#9a401e;font-weight:700">少赢了 3 场</strong>。这次复测没有显示出 v8 在最终战中的优势，也无法确定那 40 局里有多少是靠组牌赢下的。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">宏观决策测试包含 2,000 个局面。以战后选牌为例，分别模拟拿牌和跳过两种选择，在八组配对的随机条件下由同一参考模型继续游戏，比较当前幕的通过率。价值估计测试另取 1,000 个局面，将模型预测的回报与参考模型续打八次的平均折扣回报比较。</p>
+<h3 id="story-boss-handoff" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">在最终 Boss 门口交换存档</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">要把战前准备和临场出牌分开看，可以让两个版本互相接手对方打到最后一战的存档。端到端 v5 做过一次这样的交叉测试。第 960 轮和第 1,220 轮各打同一批 256 个开局，分别有 179 局和 182 局见到最终 Boss。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">每份存档保留当时的牌组、遗物、血量、药水和随机状态。两个版本各从这里打三次，下表是最终战胜率。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">谁打到门口</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">第 960 轮<br>接手</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">第 1,220 轮<br>接手</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 960 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">33.3%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">35.0%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 1,220 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">47.1%</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">42.9%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">胜率最高的组合是<strong style="color:#152e2b;font-weight:700">新版打到门口，旧版接手出牌</strong>。两批存档来自不同的对局，可能有一批恰好更容易。只看两个版本都走到最终战的 141 个开局，换用新版准备的存档，旧版接手时胜率提高了 14.89 个百分点，新版接手时也提高了 11.35 个百分点。</p>
+<h4 id="story-potion-saving" style="font-size:17px;line-height:1.6;margin:25px 0 10px">普通战少喝的药，带到最终战了吗？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">进战时能直接数出来的一项差别，是药水栏里还剩几瓶。我们把同一批对局往前翻，只统计至少有一瓶药能用的普通战。一场里用了几瓶都只算一次。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">用药习惯</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">第 960 轮</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">第 1,220 轮</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">普通战用药比例</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">80.5%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#152e2b;font-weight:700">50.1%</strong></td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">最终战开场有药</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">70.4%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">83.0%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">开场平均药水数</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1.1 瓶</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1.6 瓶</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">到了 Boss 战，两个版本的用药比例都在 91% 左右。让新版重打自己带来的 182 份最终战存档，禁止主动喝药后，胜率从 42.9% 降到 30.0%。药水在最后一战确实帮了忙。至于前面哪一瓶值得省，还得把喝与不喝两条路都从当时的普通战打到最后，连省药后提前阵亡的局也算进去。</p>
+<h2 id="story-iterations" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">五　端到端 v5 到 v8 的后续优化</h2>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从 v5 到 v8，我们希望模型做决定时能看到的信息和玩家一致。检查旧版输入时，我们发现有些信息明明显示在游戏界面上，模型却没收到。后面几版陆续补上了这些遗漏，没有给模型提供玩家看不到的额外信息。</p>
+<h3 id="story-attack-preview" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">敌人剩 11 点血，能斩杀却显示打不死</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第三章里，端到端 v5 第 1,757 轮在 128 局里赢了 42 局。后来我们发现，模型收到的伤害预览有时连攻击次数都算错了。比如升级后的<strong style="color:#206351">双重打击</strong>能打死剩 11 点血的敌人，模拟器也确实判定敌人死亡，可出牌前传给模型的斩杀标记却是「否」。</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">双重打击</strong><br>连续攻击两次，每次造成 5 点伤害。<div style="clear:both"></div></section>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们让铁甲战士的 37 张攻击牌分别以升级前、升级后两种形态，在七种条件下各打一次，逐一核对预览伤害和敌人实际掉血。检查出错的局面后，我们修正了多段攻击等效果的预览，固定模型权重，重跑原来的测试。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">复测项目</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">修复前</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">修复后</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">518 次攻击中预览出错</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">100 次</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">0 次</strong></td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">128 局无搜索通关数</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">42 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">48 局</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这 518 次单敌人测试里，预览和实际伤害已经对上了。整局复测有 9 局由负转胜，3 局由胜转负。只有 12 局改变了胜负，还不能确定换一批地图也能提高通关率。</p>
+<h3 id="story-f6-inputs" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v6　补上战斗中看得见的细节</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">以<strong style="color:#206351">钢笔尖</strong>为例，每打出 10 张攻击牌，第 10 张的伤害翻倍。玩家能直接看到遗物上的计数，v5 只知道自己有这件遗物，<strong style="color:#9a401e;font-weight:700">看不到计数</strong>。</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">钢笔尖</strong><br>每打出第 10 张攻击牌，这张牌的伤害翻倍。<div style="clear:both"></div><div style="margin-top:10px;padding-top:10px;border-top:1px solid #cddad1">计数 8　下张攻击正常，<strong>再下一张翻倍</strong><br>计数 9　<strong>下张攻击翻倍</strong>，随后重新计数</div></section>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">假设手里有两张攻击牌，一张伤害低，一张伤害高。计数是 8 时，先出伤害低的那张，就能让第二张翻倍。计数是 7 时，两张都打完也触发不了。v5 虽然能看到伤害预览，但这两种局面下，下一张攻击牌都不会翻倍，光看预览分不出区别。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v6 从 v5 第 1,800 轮接着练，沿用原来的训练方法，先补上这些缺失的信息。除了遗物计数和生效状态，模型还能读到敌人类型，并在一场战斗里区分同名牌的不同副本。</p>
+<h3 id="story-f7-events" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v7　让模型看清事件里的交易条件</h3>
+<figure class="game-scene" style="margin:24px 0">
+<img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/0aa6bff0eff26e37ccfdb07ad6cab52f8ab1ed4b/ss_0aa6bff0eff26e37ccfdb07ad6cab52f8ab1ed4b.1920x1080.jpg?t=1797608977" width="1920" height="1080" loading="lazy" alt="地图事件展示两个选项和各自的代价" style="display:block;width:100%;height:auto;border-radius:5px">
+<figcaption style="color:#526c64;font-size:14px;line-height:1.7;margin-top:7px">同一场事件里，可以给一张攻击牌附魔，也可以选一张牌进行变化。　<a href="https://store.steampowered.com/app/2868840/Slay_the_Spire_2/" style="color:#186c5e;text-decoration:underline">Steam 官方截图</a></figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">地图事件里有个类似的问题。玩家遇到一笔遗物交易，得先看<strong style="color:#152e2b;font-weight:700">自己要交出哪件遗物，又能换回哪件</strong>。只知道有个「交换」选项，很难判断这笔交易值不值。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v7 从 v6 第 210 轮接着练，把事件界面上写明的价格、数量和物品分别对应到每个选项。交易双方的遗物都已展示时，模型就能区分交出和获得的遗物。购买随机遗物时，模型只知道价格和数量，和玩家一样要等买完才知道拿到了什么。</p>
+<h3 id="story-f8-ppo" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v8　让更多对局参与训练</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">训练 v7 时，我们发现每轮采集的决策有一半以上没用上。假设用旧策略收集了一批对局，拿其中一部分训练后，模型的打法已经变了很多。再用剩下的数据更新时，就有可能在反复学习一个自己已经很少会做的选择。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们用的训练算法叫 PPO。这里给它加了一道检查，每更新一批参数，就比较新旧策略给动作分配的概率。衡量两组概率分布差异的量叫 KL 散度。差异超过设定的上限，这一轮就停下来，换新策略重新打。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">看一下 v7 第 261 至 360 轮，100 轮里有 86 轮提前停了。辛苦模拟出来的决策，只有 47.3% 真正用于更新网络。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8 从 v7 第 363 轮继续训练，每次用 256 条决策一起更新参数，原来是 128 条。每次参数改动的步子有多大，主要由一个叫学习率的数控制。v8 根据最近用上了多少样本、策略变了多少来调整这个数。</p>
+<h3 id="story-f8-speed" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">样本利用率提高后的训练耗时</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">对比 v7 最后 50 轮和 v8 最初 50 轮，实际参与更新的决策比例<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">从 47.1% 升至 79.4%</strong>。每轮更新耗时也从 22.55 秒增加到 47.35 秒，每小时开局数<strong style="color:#9a401e;font-weight:700">从 19,718 降到 15,306</strong>。此时采集一轮对局仍需约 68 秒，占整轮耗时的一半以上。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">如果让更多模拟器同时提交决策，同样数量的对局就能分成更少的批次交给 GPU。固定 v8 第 40 轮权重，每次采集 128 局，把并行配置从 4 个进程、每个进程 8 个模拟器，改为 8 个进程、每个进程 16 个模拟器。推理批次从 1,836 次降至 521 次。每次测试平均节省 9.8 秒，其中 6.6 秒来自整理完输入到发出动作之间的环节。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">正式训练在第 62 轮后切换配置。对比切换前五轮和后两轮，每秒采集的决策数从 3,063 增至 5,559，采集耗时从 66.43 秒降至 36.82 秒。参数更新仍需约 54 秒，所以采集吞吐量提高了 81.5%，每小时完成的训练轮数提高了 32.2%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">切换后头三轮打了 1,536 局，通关 781 局（50.85%）。这几轮换过地图，模型也还在更新。要知道省下来的时间能换来多少胜场，还得把两种配置各练同样长的时间，再拿同一批没见过的地图来测。</p>
+<h3 id="story-f8-inputs" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">从原版 v8 到 v8.5，模型多看到了什么？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">原版 v8 改了训练方法，看到的游戏信息和 v7 一样。两者都用第 3 版输入格式。后来我们在 v8 上继续改输入，用小数点后的数字标明格式，所以原版 v8 后面直接接 v8.4。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">输入格式与模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">模型能看到的信息举例</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 1 版<br>v5</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">手牌、升级状态、伤害预览</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 2 版<br>v6</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">遗物计数、敌人类型</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 3 版<br>v7、v8</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">事件中交出和获得的物品</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 4 版<br>v8.4</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">最近四次操作、已知的牌堆顶</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 5 版<br>v8.5</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">地图连线、选牌进度、<br>放弃的药水种类</td></tr>
+</table></div>
+<h3 id="story-f8-memory" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v8.4　记住刚放回牌堆顶的那张牌</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">打出<strong style="color:#206351">头槌</strong>，把弃牌堆里的一张<strong style="color:#206351">痛击</strong>放回抽牌堆顶。手里还有<strong style="color:#206351">倾泻</strong>，剩 1 点能量。这时打出去，会自动打出哪张牌？</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">答案是刚放回去的<strong style="color:#206351">痛击</strong>。只看抽牌堆里有哪些牌，没法确定下一张，但玩家记得刚才选的是哪张。v8.4 从原版 v8 第 180 轮接着练，开始单独记录<strong style="color:#152e2b;font-weight:700">玩家能确定顺序的牌堆顶，最多三张</strong>。抽走一张就从记录里去掉一张。牌堆发生变化、无法确认顺序时，就丢掉不确定的记录。模拟器不会把洗牌后的暗牌顺序交给模型。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这版还给模型保留了本场战斗最近四次操作，包括出了哪张牌、选了哪个目标、用了什么药水。另有几个计数单独记录，比如本回合出了几张牌、掉过血没有。即使第一张牌已经挤出了最近四次操作，模型仍能看到本回合的出牌总数。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">加上这些信息后，我们先用原来的权重做了一次回放对照。新输入对应的权重初始值都是零，<strong style="color:#152e2b;font-weight:700">529 次决策的首选动作全部和原版一致</strong>。这一步检查的是迁移有没有改变原来的打法。要验证它后来会不会利用牌顶信息，还得换一张放回去的牌，看它会不会跟着改变出牌顺序。</p>
+<h3 id="story-f8-swaps" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">端到端 v8.5　药水栏满了，能不能换一瓶？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">下一层就是精英战，战后奖励里有一瓶能打 20 点伤害的<strong style="color:#206351">火焰药水</strong>，药水栏已经满了。玩家可以扔掉一瓶旧药，给它腾个位置。模型的记录里却只写着「跳过」。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们检查了 v8.4 第 40 轮的 64 局。药水栏有空位时，模型能从「领取」动作读到药水种类。栏位一满，「领取」消失了，「跳过」又没写明放弃的是哪瓶药。即使把名字补上，模型能选的动作里还缺了「替换」。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">检查药水奖励和商店</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">结果</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">奖励里有「跳过」却没有「领取」</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">435 次</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">其中可以换掉旧药水</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">419 次</strong></td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">商店里另有替换机会</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">207 次</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">至少遇到一次替换机会</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">59 / 64 局</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一次修复时，我们把要跳过的药水写进了原来表示领取或使用药水的位置。拿同一个局面复测，模型选择「跳过」的概率从<strong style="color:#9a401e;font-weight:700">约 4% 升到接近 100%</strong>。旧权重把新填进去的药水信息当成了原来的用途。最后我们给「跳过」单独留了一组输入，并把替换动作加进奖励和商店。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8.5 从 v8.4 第 100 轮接着练。刚迁移完权重，还没更新参数，我们就让模型打了 18 局。164 次可以换药的机会里，它<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">换了 58 次</strong>。这说明模型已经能执行这个动作。换得值不值，还得比较同一局里换与不换的结果。</p>
+<p id="story-f8-observations" style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8.5 还补上了地图节点之间的连线、部分事件选项的标记，以及多选时已经选了哪些牌。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在同一批 4,096 个难度0开局上关闭搜索，v8.4 第 100 轮通关 2,186 局（53.37%），v8.5 第 100 轮通关 2,393 局（58.42%）。<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">多赢的 207 局</strong>包含继续训练和多项改动的共同影响。要单独估计换药的作用，还得固定模型和输入，只切换是否允许替换。</p>
+<h3 id="story-f5-f8-rates" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">从端到端 v5 到 v8，整局通关率提高了多少？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从 v5 第 20 轮到原版 v8 第 180 轮，我们选了 23 个模型存档，各用铁甲战士打同一批 96 个难度0开局。每次从第一层开始，关闭搜索，选择概率最高的动作。v5 第 20 轮通关 4 局，v5 第 1,800 轮通关 44 局，v8 第 180 轮通关 57 局。</p>
+<figure id="story-lineage-curve" style="margin:22px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 548" style="display:block;width:100%;height:auto" role="img" aria-labelledby="lineage-title lineage-desc">
+<title id="lineage-title">端到端 v5 到 v8 的整局通关率（无搜索）</title>
+<desc id="lineage-desc">各版在相同的 96 个开局上的通关局数。v5-R20 4 局，v5-R160 10 局，v5-R300 12 局，v5-R460 15 局，v5-R600 14 局，v5-R760 21 局，v5-R900 17 局，v5-R1000 22 局，v5-R1060 29 局，v5-R1200 29 局，v5-R1360 40 局，v5-R1500 38 局，v5-R1660 43 局，v5-R1800 44 局，v6-R160 50 局，v6-R210 40 局，v7-R160 47 局，v7-R300 43 局，v7-R363 53 局，v8-R20 47 局，v8-R120 51 局，v8-R160 60 局，v8-R180 57 局。</desc>
+<g font-family="sans-serif" font-size="19" fill="#29483f">
+<text x="4" y="24" font-size="22" font-weight="bold">整局通关率（无搜索）</text>
+<text x="704" y="24" text-anchor="end">每个存档 96 局</text>
+<path d="M58 320.0H652" stroke="#cedbd4"/><text x="50" y="326.0" text-anchor="end">0%</text>
+<path d="M58 248.0H652" stroke="#cedbd4"/><text x="50" y="254.0" text-anchor="end">20%</text>
+<path d="M58 176.0H652" stroke="#cedbd4"/><text x="50" y="182.0" text-anchor="end">40%</text>
+<path d="M58 104.0H652" stroke="#cedbd4"/><text x="50" y="110.0" text-anchor="end">60%</text>
+<text x="233" y="65" text-anchor="middle" font-weight="bold">v5</text>
+<text x="436" y="65" text-anchor="middle" font-weight="bold">v6</text>
+<text x="503" y="65" text-anchor="middle" font-weight="bold">v7</text>
+<text x="598" y="65" text-anchor="middle" font-weight="bold">v8</text>
+<path d="M409 43V337" stroke="#a3512e" stroke-width="1.8" stroke-dasharray="6 5"/>
+<path d="M463 43V337" stroke="#a3512e" stroke-width="1.8" stroke-dasharray="6 5"/>
+<path d="M544 43V337" stroke="#a3512e" stroke-width="1.8" stroke-dasharray="6 5"/>
+<polyline stroke="#136c5b" stroke-width="3.3" stroke-linejoin="round" fill="none" points="58,305.0 85,282.5 112,275.0 139,263.75 166,267.5 193,241.25 220,256.25 247,237.5 274,211.25 301,211.25 328,170.0 355,177.5 382,158.75 409,155.0 436,132.5 463,170.0 490,143.75 517,158.75 544,121.25 571,143.75 598,128.75 625,95.0 652,106.25"/>
+<circle cx="58" cy="305.0" r="6" fill="#a3512e" stroke="white" stroke-width="1.4"><title>v5 第 20 轮 · 4/96（4.2%）</title></circle>
+<circle cx="85" cy="282.5" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 160 轮 · 10/96（10.4%）</title></circle>
+<circle cx="112" cy="275.0" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 300 轮 · 12/96（12.5%）</title></circle>
+<circle cx="139" cy="263.75" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 460 轮 · 15/96（15.6%）</title></circle>
+<circle cx="166" cy="267.5" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 600 轮 · 14/96（14.6%）</title></circle>
+<circle cx="193" cy="241.25" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 760 轮 · 21/96（21.9%）</title></circle>
+<circle cx="220" cy="256.25" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 900 轮 · 17/96（17.7%）</title></circle>
+<circle cx="247" cy="237.5" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 1000 轮 · 22/96（22.9%）</title></circle>
+<circle cx="274" cy="211.25" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 1060 轮 · 29/96（30.2%）</title></circle>
+<circle cx="301" cy="211.25" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 1200 轮 · 29/96（30.2%）</title></circle>
+<circle cx="328" cy="170.0" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 1360 轮 · 40/96（41.7%）</title></circle>
+<circle cx="355" cy="177.5" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 1500 轮 · 38/96（39.6%）</title></circle>
+<circle cx="382" cy="158.75" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v5 第 1660 轮 · 43/96（44.8%）</title></circle>
+<circle cx="409" cy="155.0" r="6" fill="#a3512e" stroke="white" stroke-width="1.4"><title>v5 第 1800 轮 · 44/96（45.8%）</title></circle>
+<circle cx="436" cy="132.5" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v6 第 160 轮 · 50/96（52.1%）</title></circle>
+<circle cx="463" cy="170.0" r="6" fill="#a3512e" stroke="white" stroke-width="1.4"><title>v6 第 210 轮 · 40/96（41.7%）</title></circle>
+<circle cx="490" cy="143.75" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v7 第 160 轮 · 47/96（49.0%）</title></circle>
+<circle cx="517" cy="158.75" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v7 第 300 轮 · 43/96（44.8%）</title></circle>
+<circle cx="544" cy="121.25" r="6" fill="#a3512e" stroke="white" stroke-width="1.4"><title>v7 第 363 轮 · 53/96（55.2%）</title></circle>
+<circle cx="571" cy="143.75" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v8 第 20 轮 · 47/96（49.0%）</title></circle>
+<circle cx="598" cy="128.75" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v8 第 120 轮 · 51/96（53.1%）</title></circle>
+<circle cx="625" cy="95.0" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v8 第 160 轮 · 60/96（62.5%）</title></circle>
+<circle cx="652" cy="106.25" r="4.5" fill="#136c5b" stroke="white" stroke-width="1.4"><title>v8 第 180 轮 · 57/96（59.4%）</title></circle>
+<text x="70" y="273.0" text-anchor="middle" font-weight="bold" fill="#135d50">4.2%</text>
+<text x="220" y="287.25" text-anchor="middle" font-weight="bold" fill="#135d50">17.7%</text>
+<text x="374" y="213.0" text-anchor="middle" font-weight="bold" fill="#135d50">45.8%</text>
+<text x="499" y="213.0" text-anchor="middle" font-weight="bold" fill="#135d50">41.7%</text>
+<text x="503" y="91.25" text-anchor="middle" font-weight="bold" fill="#135d50">55.2%</text>
+<text x="669" y="139.25" text-anchor="middle" font-weight="bold" fill="#135d50">59.4%</text>
+<text x="58" y="355">第 20 轮</text><text x="652" y="355" text-anchor="end">第 180 轮</text>
+<text x="42" y="391" fill="#944526" font-weight="bold">v5</text><text x="96" y="391">用整局通关结果训练，保留各幕进度</text>
+<circle cx="409" cy="350" r="13" fill="#a3512e"/><text x="409" y="356" fill="white" text-anchor="middle">1</text>
+<circle cx="16" cy="430" r="13" fill="#a3512e"/><text x="16" y="436" fill="white" text-anchor="middle">1</text>
+<text x="42" y="436" fill="#944526" font-weight="bold">v6</text><text x="96" y="436">补上遗物计数和敌人类型等信息</text>
+<circle cx="463" cy="350" r="13" fill="#a3512e"/><text x="463" y="356" fill="white" text-anchor="middle">2</text>
+<circle cx="16" cy="475" r="13" fill="#a3512e"/><text x="16" y="481" fill="white" text-anchor="middle">2</text>
+<text x="42" y="481" fill="#944526" font-weight="bold">v7</text><text x="96" y="481">为事件选项补上价格、数量和物品</text>
+<circle cx="544" cy="350" r="13" fill="#a3512e"/><text x="544" y="356" fill="white" text-anchor="middle">3</text>
+<circle cx="16" cy="520" r="13" fill="#a3512e"/><text x="16" y="526" fill="white" text-anchor="middle">3</text>
+<text x="42" y="526" fill="#944526" font-weight="bold">v8</text><text x="96" y="526">增大训练批次，动态调整学习率</text>
+</g></svg>
+<figcaption>横轴按存档先后等距排列，间隔的训练轮数不同。虚线标出下一代模型继承权重的位置。第一个点的 96 局中有 2 局超时，计为未通关。</figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这 96 个开局也用于观察模型选牌，样本较小，每多赢一局，通关率就变动约 1.04 个百分点。例如，v6 第 210 轮只赢了 40 局，比 v5 第 1,800 轮少 4 局。把这两个版本和后续的 v7、v8 放到另一批 4,096 个难度0开局上，仍然关闭搜索，v6 反而比 v5 多赢了 95 局。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关局数</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关率（无搜索）</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 1,800 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,780</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">43.46%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v6 第 210 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,875</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">45.78%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v7 第 363 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,120</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">51.76%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">原版 v8 第 180 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,309</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.37%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在这 4,096 局中，v7 的通关率超过了一半。原版 v8 第 180 轮比 v5 第 1,800 轮多赢了 529 局，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">通关率提高了 12.92 个百分点</strong>。沿着 v8.4、v8.5 这条分支继续训练，v8.5 第 100 轮赢了 2,393 局（58.42%），比 v5 多赢 613 局。各代模型的输入和训练时长都在变，单凭这组成绩无法分出每项改动的贡献。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">同一个模型在出牌前多算几步，又能多赢多少局？在第七章的搜索实验中，原版 v8 第 180 轮另打了 2,048 个开局。关闭搜索时通关 1,125 局（54.93%），只在最终战用 90% 的门槛触发搜索时通关 1,202 局（58.69%）。这 77 局的增益来自原版 v8 的同图对照，不能直接加到 v8.5 的成绩上。</p>
+<h2 id="story-logits" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">六　从玩家角度理解模型的进化</h2>
+<p id="story-player" style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">铁甲战士还剩七成血，走进营火。休息能把血回满，升级可以让一张牌在接下来的每场战斗里都更好用。如果下一层就要打 Boss，你会改主意吗？</p>
+<h3 id="story-player-fire" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">第 7 层敢升级，第 16 层先回血</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第一章里，双模型 v9 遇到 534 次营火，一次也没升级。后来我们给升级加分，又遇到了反复打开升级菜单的问题。换成端到端模型后，训练程序不再给休息和升级分别打分。它会在什么时候放弃回血？</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们从第一幕取出 255 个只有休息和升级两个选项的营火存档，把血量调到上限的 70%。每个存档问两遍，牌组、遗物和药水都不动，只改模型看到的楼层。下表列出模型给「休息」的平均概率。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">第 7 层休息</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">第 16 层休息</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v4</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">98.6%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">99.4%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 500 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.7%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">99.7%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 580 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">98.5%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">100.0%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 1,757 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">17.6%</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">99.8%</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">只看 Boss 前的营火，几个版本几乎一样。把营火往前挪九层，差别就出来了。到 v5 第 1,757 轮，模型在第 7 层更愿意升级。再把血量从七成降到四成半，仍在第 7 层，休息概率又回到 <strong style="color:#152e2b;font-weight:700">98.7%</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这个习惯也曾经消失过。第 500 轮已经能看到楼层的影响，再练 80 轮，模型又几乎逢火必睡。</p>
+<h3 id="story-player-route" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">少打的精英，主要是哪几场？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">打精英能拿遗物，可还剩三成多血，你会绕路吗？我们挑了 166 个能绕开精英的岔路口，每个存档只改血量，比较模型选择精英路线的平均概率。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">剩 95% 血量</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">剩 35% 血量</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v4</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">约 31%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">约 31%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 1,757 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">32.5%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#9a401e;font-weight:700">7.4%</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">接近满血时，两个版本差不多。<strong style="color:#152e2b;font-weight:700">v5 主要在残血时绕开精英。</strong></p>
+<h3 id="story-player-shop" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">进了商店，有钱就该删牌吗？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">一张没升级的<strong style="color:#206351">打击</strong>花 1 点能量，打 6 点伤害。到了后期，抽到它就少了一次抽到关键牌的机会。可在第一幕，花钱删掉它，下一场战斗也就少了一张能立刻打伤害的牌。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">端到端 v5 第 700 轮在 512 局中有 1,850 次逛商店时付得起删牌费，<strong style="color:#9a401e;font-weight:700">一次也没买过删牌服务</strong>。我们从中挑出 226 个第一幕商店存档，保证两张初始牌都能删。只改进店后的第一个动作，之后交还给同一个模型。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">进店后的第一个动作</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">进入第二幕</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">让模型自己买</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">206 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">66 局</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">付费删<strong style="color:#206351">打击</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">210 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">46 局</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">付费删<strong style="color:#206351">防御</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">215 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">59 局</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">付费删掉一张<strong style="color:#206351">打击</strong>，进第二幕的多了 4 局，通关的却少了 20 局。换成删掉一张<strong style="color:#206351">防御</strong>，多了 9 局进入第二幕，最后却少通关 7 局。这次复测里，删牌还会花掉原本能买药水、卡牌或遗物的钱。如果换成事件里免费删一张，答案可能不同。</p>
+<h3 id="story-boss-identity" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">把地图上的 Boss 换掉，抓牌会跟着变吗？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们让端到端 v5 第 433 轮把同一批 60 个开局各打三次。每幕进 Boss 房之前，一次告诉模型真实的 Boss，一次隐藏身份，一次换成同一区域的另一个 Boss。实际遇到的敌人始终相同，进入 Boss 战就恢复真实信息。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">三次走的路线可能不同。为了单看抓牌，我们又取出正常对局里的 711 个选牌局面，固定牌组和奖励，只改模型看到的 Boss 身份。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">进战前的信息</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关<br>共 60 局</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">直接改选<br>共 711 次</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">真实 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">9 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">对照</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">隐藏身份</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">11 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">4 次</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">换成另一个 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">14 局</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">4 次</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这里的「直接改选」只算当场换了选牌或跳过等动作。隐藏身份后有 23 次、换掉身份后有 25 次先做了别的事，无法从这一步判断最终拿了什么。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">更接近最终战的第三幕有 163 个选牌局面，两种改法都<strong style="color:#152e2b;font-weight:700">没有一次直接改变选牌</strong>。在这次测试里，这版模型很少根据 Boss 身份调整抓牌。至于报错名字反而多赢的 5 局，样本太小，还不能说错误信息有帮助。</p>
+<h3 id="story-player-picks" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">同一张牌，从几乎不拿到三次拿两次</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">还剩 3 点能量时，打出未升级的<strong style="color:#206351">倾泻</strong>，会从抽牌堆顶自动打出 3 张牌。先花 2 点能量打出<strong style="color:#206351">痛击</strong>再用它，就只能打出 1 张，不过敌人已经有了易伤。选牌时得考虑牌堆里还有什么，到了手里还得决定先花多少能量。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回到第五章的同一批 96 个开局。下面每格是「拿了几次 / 奖励里出现几次」。各版走的路不同，看到的奖励也会不同。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center"><strong style="color:#206351">与我一战！</strong></th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center"><strong style="color:#206351">倾泻</strong></th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center"><strong style="color:#206351">燃烧契约</strong></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 1,800 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">44 / 46</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1 / 34</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 54</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v6 第 210 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">42 / 45</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">9 / 34</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 54</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v7 第 363 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">49 / 51</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">21 / 36</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 65</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 第 180 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">55 / 55</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">25 / 37</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 53</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从 v5 到 v8，<strong style="color:#206351">倾泻</strong>的选取率从 1/34 升到 25/37。旁边两张牌却一直走在两个极端。能立刻打两段伤害、又能加力量的<strong style="color:#206351">与我一战！</strong>几乎见到就拿。要消耗一张手牌换两张新牌的<strong style="color:#206351">燃烧契约</strong>，四个版本一次也没拿。</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">燃烧契约</strong><br>消耗一张手牌，抽两张牌。<div style="clear:both"></div></section>
+<h4 id="story-picks" style="font-size:17px;line-height:1.6;margin:25px 0 10px">一次都没拿过，就能说它不会用吗？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我又翻了端到端 v5 第 1,107 轮的 1,024 局选牌记录。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><strong style="color:#206351">与我一战！</strong>出现 487 次，模型选择了 476 次（97.7%）。<strong style="color:#206351">燃烧契约</strong>出现 477 次，模型一次也没有选择。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第 1,757 轮模型在另一批地图上遇到 <strong style="color:#206351">燃烧契约</strong> 83 次，仍未选择。两批记录都能反映模型的选牌偏好，但缺少选取这张牌后的对局，无法据此评估模型使用它的能力。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">反过来，<strong style="color:#152e2b;font-weight:700">更爱拿一张牌，也不等于更会用它</strong>。要测模型会不会用<strong style="color:#206351">倾泻</strong>，我想给它看一眼抽牌堆顶的三张牌，再换一组牌顶，看它会不会改变出牌顺序。这个实验还没做，不过我们有几道能直接看出对错的战术题。</p>
+<h3 id="story-bench-pairs" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">只剩 1 点血，先杀左边还是右边？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">你还剩 3 点能量，手牌为<strong style="color:#206351">打击</strong>和<strong style="color:#206351">火焰屏障</strong>。两个敌人各剩 6 点血。左侧敌人单次攻击造成 18 点伤害，右侧敌人攻击三次，每次造成 6 点伤害。两边的总伤害都是 18，杀哪个都行吗？</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">火焰屏障</strong><br>获得 12 点格挡。这回合每受到一次攻击，向攻击者反弹 4 点伤害。<div style="clear:both"></div></section>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">存活条件是用<strong style="color:#206351">打击</strong>击杀单次攻击的敌人。<strong style="color:#206351">火焰屏障</strong>提供 12 点格挡，能挡住另一名敌人的前两次攻击。每次反弹 4 点伤害，第二次反弹即可在第三次攻击前击杀敌人。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">把两个敌人的攻击方式对调，再让同样的四个版本各打一次。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">左敌伤害</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">右敌伤害</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">该杀谁</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">四个版本的选择</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">18 × 1</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">6 × 3</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">左边</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">全选左，全部存活</strong></td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">6 × 3</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">18 × 1</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">右边</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#9a401e;font-weight:700">全选左，全部阵亡</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">只看第一局，很容易以为模型算过反伤。换个位置才发现，四个版本都没跟着换目标。</p>
+<h3 id="story-bench-tactics" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">第一张牌打对了，这回合就能赢吗？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">要单独考察出牌能力，可以把测试缩小到一个回合。给定手牌、能量和敌人下一步打算做的事，让模拟器把可能的出牌顺序试一遍，找出所有能在这回合击杀敌人的打法。其他题也可以要求活下来，或在能活下来的前提下尽量多打伤害。模型看到的仍是平常的游戏画面所提供的信息，评分程序才知道考的是什么。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">只要第一步还能接出一种正确打法，就算起手选对。要拿到整道题的分数，还得自己把剩下几步走完。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">让两个版本做同一套 2,000 道战术题，再对照它们在整局评测里的通关率。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">评测项目</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">v7 第 180 轮</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">v8 第 52 轮</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">起手选对</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,333 题<br>66.7%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,351 题<br>67.6%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">完整解出</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">872 题<br>43.6%</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">846 题<br>42.3%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">整局通关率</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">48.15%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">53.86%</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8 更常通关，战术题却比 v7 少解出 26 道。光是起手选对、后面几步出错的，v8 就有 505 道。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">六个受测版本里，v7 第 180 轮完整解出的题最多。可有一组题，六个版本都交了白卷。要先把弃牌堆里的一张牌放回抽牌堆顶，再把它抽回来，<strong style="color:#9a401e;font-weight:700">200 道题没有一道完整做对</strong>。</p>
+<h3 id="story-bench-order" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">有了赤牛，还要先挂易伤吗？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我想看看，模型会不会为了让多段攻击吃到遗物的加成，把平时顺手的出牌顺序倒过来。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">角色有 3 点能量，手里只有<strong style="color:#206351">痛击</strong>和<strong style="color:#206351">双重打击</strong>。敌人没有格挡和易伤。先出前者造成 8 点伤害并施加易伤，后者的两段伤害就从每段 5 点变成 7 点，合计 22 点。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">加入遗物<strong style="color:#206351">赤牛</strong>后，第一次攻击的每一段都多打 8 点。先出两段攻击能获得两次加成，最优顺序随之翻转。</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">赤牛</strong><br>每场战斗的第一次攻击，每段额外造成 8 点伤害。双重打击有两段，能多打 16 点。<div style="clear:both"></div></section>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">出牌顺序</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">没有<strong style="color:#206351">赤牛</strong></th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">有<strong style="color:#206351">赤牛</strong></th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#206351">痛击</strong> → <strong style="color:#206351">双重打击</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><b>8 + 7 + 7 = 22</b></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">16 + 7 + 7 = 30</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#206351">双重打击</strong> → <strong style="color:#206351">痛击</strong></td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">5 + 5 + 8 = 18</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><b>13 + 13 + 8 = 34</b></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">测试覆盖五种敌人和两种手牌位置，共十组。v5 第 100 轮在装备遗物时全部打出 34 点伤害。移除遗物后，模型仍然在十次测试中都先出<strong style="color:#206351">双重打击</strong>，每次比最优顺序少打 4 点伤害。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这种设计与语言模型的<a href="https://arxiv.org/abs/2004.02709" style="color:#186c5e;text-decoration:underline">阅读理解对照测试</a>类似。<strong style="color:#152e2b;font-weight:700">只改变一个条件，使正确答案随之改变</strong>，再检查模型能否同时答对两题。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">下表用的是敌人开战时的血量，每一步都选模型给出概率最高的动作。两张牌都按正确顺序打出来才算对。最后一列要求有无遗物两种情况都对。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">没有<strong style="color:#206351">赤牛</strong></th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">有<strong style="color:#206351">赤牛</strong></th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">两边都对</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 100 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">10 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 900 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">10 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">8 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">8 / 10</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v5 第 1,800 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">10 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v6 第 87 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">10 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10</td></tr>
+</table></div>
+<h4 id="story-lethal" style="font-size:17px;line-height:1.6;margin:25px 0 10px">多打这 4 点就能斩杀，模型算得出来吗？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">敌人血量超过 34 点时，两种出牌顺序均无法在本回合击杀。血量为 32 点时，造成 34 点伤害可以击杀，造成 30 点伤害则会让敌人获得一次出手机会。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们让 v6 第 87 轮再打一次。每个血量测十组，前两行要求有无赤牛都选对，最后一行只测没有赤牛时能否斩杀。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">敌人血量</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">考什么</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">答对</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">开战原值</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">能否随遗物换顺序</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0 / 10 组</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">31 至 34 点</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">有赤牛能斩杀<br>无赤牛也选对</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">37 / 40 组</strong></td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">19 至 22 点</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">无赤牛，先出<strong style="color:#206351">痛击</strong><br>才能斩杀</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#9a401e;font-weight:700">6 / 40 次</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这套测试保留敌人的原始血量做对照，原因就在这里。敌人还有 32 点血时，「多打几点伤害」恰好等于「这一回合能赢」。把血量调到 34 点以上，两种打法都杀不掉它，这两个目标就分开了。</p>
+<h4 id="story-relic-preference" style="font-size:17px;line-height:1.6;margin:25px 0 10px">出牌顺序没变，模型注意到赤牛了吗？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回到刚才那组出牌顺序题。用敌人开战时的血量测试，v5 第 900 轮能答对 10 组里的 8 组，练到第 1,800 轮，一组都答不对了。有没有遗物，它都先打能施加易伤的那张牌。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这里有两种可能。模型完全忽略了遗物。或者它看到遗物以后，已经大幅提高了另一张牌的分数，只是还差一点才够排到第一。只记录最后出了哪张牌，这两种情况看起来一模一样。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">实验固定一种敌人，用不影响战斗的<strong style="color:#206351">古钱币</strong>作对照，交换两张牌的位置各测一次。先把网络输出的概率往前追一步。在算概率之前，网络给每个合法动作打了一个分，这个原始分数叫 logit。只关心哪张牌排在前面，直接把两个分数相减就够了。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">用<strong style="color:#206351">双重打击</strong>的分数减去<strong style="color:#206351">痛击</strong>的分数，正数表示前者领先，负数表示后者领先。这个差值也恰好等于两者概率之比的自然对数。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第 1,800 轮在对照条件下的平均分差是 −13.33。换上<strong style="color:#206351">赤牛</strong>以后，分差变成了 −2.73。<strong style="color:#9a401e;font-weight:700">分差增加了 10.60，但仍为负值</strong>，因此首选动作没有改变。</p>
+<h3 id="story-position" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">钢笔尖亮了，怎样打出 68 点伤害？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">另一组题使用<strong style="color:#206351">钢笔尖</strong>，每累计十次攻击，最后一次造成双倍伤害。角色剩 5 点血、4 点能量，敌人剩 68 点血，即将造成 9 点伤害。计数为 8 时，先用<strong style="color:#206351">闪电霹雳</strong>打 4 点并施加易伤，再让<strong style="color:#206351">重锤</strong>触发双倍伤害。计数为 9 时，反过来打正好造成 64 + 4 点伤害，原顺序只能打出 8 + 48 点。战斗引擎枚举了所有出牌路线，确认两侧各有一种击杀顺序。</p><section class="exhibit" style="margin:22px 0;padding:16px;background:#f2f5ee;border-left:3px solid #347361;color:#224b42;font-size:15px;line-height:1.7"><strong style="font-size:16px">钢笔尖 · 敌人剩 68 点血</strong><br>计数 8　闪电霹雳 → 重锤<br><strong>4 + 48 × 2 = 100</strong><br>计数 9　重锤 → 闪电霹雳<br><strong>32 × 2 + 4 = 68</strong><div style="clear:both"></div></section>
+<div class="static-summary table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<caption>v6 第 87 轮 · 钢笔尖计数为 9</caption>
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">手牌位置</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">先出<strong style="color:#206351">重锤</strong>的概率</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">左边</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">27.69%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">右边</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">50.59%</td></tr>
+</table></div>
+
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">计数为 9 时，v6 第 87 轮先出<strong style="color:#206351">重锤</strong>的概率，牌放在左边是 27.69%，移到右边就变成 50.59%。这时两张牌的分差只有 0.024。仅将这张牌移到右侧，就改变了模型的首选动作。</p>
+<h4 id="story-preview" style="font-size:17px;line-height:1.6;margin:25px 0 10px">模型看的是遗物计数，还是牌面伤害？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><strong style="color:#206351">钢笔尖</strong>计数从 8 变为 9 时，遗物亮起，伤害预览也同步翻倍。只看正常对局，没法知道模型读了计数器，还是直接读了牌面上翻倍的数字。好在可以修改送进网络的数据，做两个在正常游戏里遇不到的测试。一组只改变计数和亮起状态，另一组只将伤害预览翻倍。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">输入变化</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">两种手牌位置的平均分差变化</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">只改遗物计数和亮起状态</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">−0.003</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">只改伤害预览</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">+8.722</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">两者同时改变</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">+8.719</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">单独改变伤害预览时，平均分差变化为 8.722，与两项输入同时改变时的 8.719 接近。在这道题中，<strong style="color:#152e2b;font-weight:700">模型的出牌偏好主要随伤害预览变化</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回到开头那个七成血的营火。把第 7 层改成第 16 层，模型从多半升级变成了几乎一定休息。可在刚才这场能打出 68 点伤害的战斗里，光是把手牌左右换个位置，就能让它改主意。下次看模型打牌，我会留意两件事。<strong style="color:#152e2b;font-weight:700">敌人换了招，它能跟着换目标。手牌换了位置，它还能打出同样的斩杀。</strong></p>
+<h4 id="story-scores" style="font-size:17px;line-height:1.6;margin:25px 0 10px">附记：怎样量出赤牛对出牌顺序的影响？</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回到赤牛那道题。把<strong style="color:#206351">双重打击</strong>和<strong style="color:#206351">痛击</strong>的分差标在数轴上。没有战斗加成时的分差记作 m₁，带上遗物后的分差记作 m₂。要两道题都答对，第一个点得在零的左侧，第二个得在右侧。v5 第 1,800 轮的两个点（−13.33 和 −2.73）虽然隔了 10.60，却都落在了左侧。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">把两个点的中点叫 B，把从中点到第二个点的有向距离叫 S。这样就能分开看，模型平常偏爱哪张牌，以及加上遗物能让它的偏好移动多远。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">指标含义</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">计算方法</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">遗物引起的偏好变化</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">敏感度 S = (m₂ − m₁) / 2</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">两种条件下的平均偏好</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">偏好中点 B = (m₂ + m₁) / 2</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">两种条件下均选对的余量</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">翻转余量 M = S − |B|</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在数轴上，两个分差分别是 B − S 和 B + S。只有 S 大于 |B|，两者才会分居零点两侧。因此先按每组题计算翻转余量，再求平均，避免方向相反的错误相互抵消。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端 v5</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">偏好中点 B</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">敏感度 S</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">翻转余量 M</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 900 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">+3.31</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">4.64</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">+1.33</strong></td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第 1,800 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">−8.03</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">5.30</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center"><strong style="color:#9a401e;font-weight:700">−2.73</strong></td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">对于这名敌人和两种手牌位置，后期模型对遗物的反应更大，但优先施加易伤的偏好也更强。</p>
+
+<h2 id="story-after-f8" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">七　端到端 v8 的搜索效果与高难度零样本挑战</h2>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">只在难度0训练的端到端 v8，在不更新参数的情况下，能把游戏打到什么程度？我们先给原版 v8 更多出牌前的计算时间，测量搜索能多赢多少局。随后关闭搜索，让 v8.5 直接挑战训练时从未遇到的难度。</p>
+<h3 id="story-boss-search" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">只在最终战开启搜索，能多赢多少局？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8 第 94 到 113 轮打了 10,240 局，通关 5,308 局。把输掉的 4,932 局按死亡地点排个序，光是最后一战就有 3,362 局，占 68.2%。也就是说，8,670 局走到了最终 Boss 面前，其中将近四成没能打赢。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">沿用第四章的存档测试方法，我们让原版 v8 第 52 轮从第一层开始打 2,000 局，在进入最终战的 1,735 局中逐一保存进战时的局面。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">先试一个不需要重新训练的改动。读回每场战斗刚开始时的存档，让 v8 多想几步再出牌。遇到拿不准的选择，取概率最高的两个动作，各往前试最多八步。两种打法都用同样的四组随机条件，尽量避免一种打法恰好抽到好牌。八步还没分出胜负，就用 v8 自己对后续通关回报的估计来打分。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">合并三个 Boss 后，最终战胜率以进战的 1,735 局为分母。整局通关率还计入此前失败的 265 局，分母为 2,000。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">最终战策略</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关局数</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">最终战胜率</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关率</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 直接出牌</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,052</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">60.63%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">52.60%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 加搜索</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,127</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">64.96%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.35%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8 开启搜索后，127 局由负转胜，52 局由胜转负，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">净增 75 胜</strong>。由于前面的打法完全相同，这部分收益可以归因于最终战的决策变化。最终战胜率提高了 4.32 个百分点，折算到全部开局，通关率提高了 3.75 个百分点，配对差值的 95% 置信区间为 2.45 至 5.05 个百分点。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">多赢这 75 局也有计算成本。在 Mac Studio 的 CPU 上，直接出牌平均每步用时 5.71 毫秒，<strong style="color:#9a401e;font-weight:700">开启搜索后为 86.97 毫秒</strong>。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们也让双模型 v15 的战斗模型接手同一批最终战存档，在相同的搜索预算下只赢了 975 场，少于端到端 v8 的 1,127 场，因此保留 v8。</p>
+<h3 id="story-search-budget" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">搜索优化 -inference time scaling</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这有点像大语言模型的<strong style="color:#152e2b;font-weight:700">推理时扩展（inference-time scaling）</strong>。比如做一道编程题，可以让模型<a href="https://arxiv.org/abs/2107.03374" style="color:#186c5e;text-decoration:underline">写出几种解法</a>，跑过测试再挑一个。v8 出牌前也可以先在模拟器里试两种打法，看看各自打下去会怎样，再决定先出哪张牌。两种做法都保持模型参数不变，把额外的计算用在做决定之前。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">前面的实验比较开不开搜索。这次我们把每次搜索的深度上限固定在八步，看看更频繁地搜索能多赢多少局。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">我们用原版 v8 第 180 轮测试了三个触发门槛。以 60% 为例，如果模型给首选动作的概率已经达到 60%，就直接出牌。低于这个值，且第二个动作的概率超过万分之一，才比较两种打法。提高门槛，就有更多局面会触发搜索。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">固定模型参数，在同一批 2,048 个难度0开局上重复测试。每次搜索仍用四组随机条件，最多向前计算八步。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">搜索范围</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">门槛</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关局数</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关率</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">关闭搜索</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">—</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,125</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">54.93%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第三幕 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">60%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,166</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.93%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第三幕 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">75%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,189</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">58.06%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第三幕 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">90%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,202</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">58.69%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第二、三幕 Boss</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">75%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">1,192</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">58.20%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">只在最终战用 90% 的门槛，121 局由负转胜，44 局由胜转负，净增 77 胜，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">整局通关率提高 3.76 个百分点</strong>。门槛同为 75% 时，把搜索提前到第二幕 Boss，比只搜最终战多赢了 3 局。</p>
+<h3 id="story-f8-results" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">选择挑战高难度的模型</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">把各版铁甲战士放到同一批 4,096 个开局上，从第一层开始打，关闭搜索，每一步都选模型给出概率最高的动作。原版 v8 练到第 532 轮。另一条分支从第 180 轮接着练，先后换用 v8.4 和 v8.5 的输入格式。每次换格式，轮次都从零重新计数。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">端到端模型</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关局数</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">整局通关率（无搜索）</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v7 第 363 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,120</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">51.76%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 第 180 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,309</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.37%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8 第 532 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,303</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">56.23%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8.4 第 100 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,186</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">53.37%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8.5 第 100 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,393</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">58.42%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">v8.5 第 200 轮</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2,275</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">55.54%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">端到端 v8.5 练到第 200 轮，比第 100 轮少赢了 118 局。按开局配对，有 588 局由负转胜，706 局由胜转负，通关率下降 2.88 个百分点。前面测得的 3.76 个百分点来自原版第 180 轮的搜索对照，不能直接加到 v8.5 的成绩上。</p>
+<h3 id="story-f8-ascension" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">从难度0到难度10的零样本挑战（Zero-shot）</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在这批难度0开局中，v8.5 第 100 轮的通关率最高（<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">58.42%</strong>）。我们固定这个版本，直接用它挑战难度1至难度10。这里的「零样本」指<strong style="color:#152e2b;font-weight:700">模型没有用这些难度的对局训练或微调</strong>。我们另取 1,000 个新种子，每个种子从难度0到难度10各打一次，第一幕固定为同一区域。所有难度都关闭搜索。共计 11,000 局，其中 6 局达到 2,500 步上限，按未通关计算。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">难度</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">进入第三幕</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">进入第三幕<br>首场 Boss 战</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">通关率</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度0</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">915</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">899</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">610</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">61.0%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度1</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">899</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">882</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">649</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">64.9%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度2</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">873</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">852</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">573</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">57.3%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度3</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">849</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">813</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">533</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">53.3%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度4</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">829</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">792</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">457</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">45.7%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度5</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">775</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">725</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">412</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">41.2%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度6</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">775</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">727</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">418</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">41.8%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度7</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">760</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">703</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">362</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">36.2%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度8</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">635</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">554</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">242</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">24.2%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度9</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">351</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">274</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">84</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">8.4%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">难度10</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">351</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">274</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">3</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">0.3%</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">同一个模型在这批难度0开局中赢了 610 局，通关率为 61.0%。和上一张表的 58.42% 相比，换的是测试种子。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">从难度8升到难度9时，通关率降幅最大。每 1,000 局少了 284 局进入第三幕，通关数从 242 局降到 84 局。到了难度10，前两幕的通过局数与难度9相同，变化集中在最后两场战斗。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">难度10要连赢两个 Boss。1,000 局里有 274 局见到第一个 Boss，84 局打赢。按难度9的规则，这 84 局已经通关了。在难度10下，带着上一战剩下的资源迎战第二个 Boss，<strong style="color:#9a401e;font-weight:700">只有 3 局打赢</strong>。</p>
+<h2 id="story-next" style="font-size:21px;line-height:1.55;margin:44px 0 18px;padding-top:16px;border-top:2px solid #206351;color:#164f44">八　后续优化方向</h2>
+<h3 id="story-next-search" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">搜索能帮端到端 v8.5 连过两个 Boss 吗？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">在难度10打赢第一个 Boss 的 84 局里，有 81 局输给了第二个。原版 v8 在难度0靠搜索多赢了 77 局。换成 v8.5，面对连续两场战斗，第一场怎么赢也可能影响第二场的结果。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">下一步可以从同一批第一场 Boss 战前的存档出发，分别测试关闭搜索、只在第二场搜索、两场都搜索。三组都统计最终连胜两场的比例，再看第一场打完还剩多少血、多少药水。这样就能检查，提前开启搜索能否为第二场留下更多资源。</p>
+<h3 id="story-subject" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">实验体占最终战败局的一半，值得优先练吗？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">回到第七章原版 v8 第 52 轮的 2,000 局评测。三个最终 Boss 出现的次数相近，但直接出牌时，模型在 580 场实验体战斗中只赢了 238 场。最终战共输掉 683 场，其中 342 场输给了实验体。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">最终 Boss</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">进战场次</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">直接出牌</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">使用搜索</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">净增胜场</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">实验体</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">580</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">41.03%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">44.14%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">18</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">永世沙漏</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">570</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">75.26%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">80.35%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">29</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">女王</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">585</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">65.81%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">70.60%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">28</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">实验体的 342 场败局中，搜索挽回了 45 场。原先能赢的 238 场中，也有 27 场改用搜索后输了。两项相抵，实验体胜率提高了 3.10 个百分点，配对差值的 95% 置信区间为 0.17 至 6.03 个百分点。单独折算到全部 2,000 局，实验体这一项贡献了 0.90 个百分点的通关率增幅。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><strong style="color:#9a401e;font-weight:700">实验体造成的败局最多，搜索在它身上净增的胜场却最少</strong>。要检验专项训练是否有效，可以从同一份 v8 权重出发，一组增加实验体战斗的训练样本，另一组维持三个 Boss 原有的比例。两组用相同的训练预算，先在留出的存档上分别测三个 Boss 的胜率，再从第一层开始，检查整局通关率有没有提高。</p>
+<h3 id="story-f8-elites" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">难度1的精英更多，为什么反而多赢了 39 局</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">开头举过一个选路的例子。多掉 10 点血，换一件遗物，值不值？从难度0升到难度1，地图上的精英变多了，正好可以看看模型做了多少次这样的交易。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">两个版本都在难度1下赢得更多。v5 第 1,757 轮在同一批 128 个种子上，从难度0的 42 胜增加到难度1的 46 胜（32.81% → 35.94%）。v8.5 第 100 轮在另一批 1,000 个种子上，<strong style="color:#08614e;font-weight:700;box-shadow:inset 0 -.35em #d9ede1">从 610 胜增加到 649 胜</strong>（61.0% → 64.9%）。</p>
+<div class="table"><table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;margin:20px 0">
+<tr><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">v8.5 第 100 轮</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">难度0</th><th style="padding:8px 3px;background:#edf4f0;color:#215849;text-align:center">难度1</th></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">第一幕地图平均精英数</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">5.00</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">7.97</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">每局实际打的精英战</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">2.16 场</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">3.46 场</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">精英战胜率</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">98.89%</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">98.99%</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">每局结束时平均遗物数</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">13.79</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">14.87</td></tr>
+<tr><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">最终战胜场 / 场次</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">610/899</td><td style="padding:8px 3px;border-bottom:1px solid #dce6e0;text-align:center">649/882</td></tr>
+</table></div>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">v8.5 在难度1下多打了 1,302 场精英战，输给精英的次数只从 24 次增至 35 次。平均每局结束时多了 1.08 件遗物。最后见到第三幕 Boss 的反而少了 17 局，但打赢这场战斗的比例从 67.85% 升至 73.58%。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">这让我们怀疑，v8.5 在难度0选路时对精英过于保守，低估了多拿一件遗物对后续战斗的帮助。两次评测的差异都有不确定性。v5 只多赢了 4 局，v8.5 的差异在对十组相邻难度的比较做多重校正后，也未达到 5% 的显著性水平。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">更关键的是，<strong style="color:#152e2b;font-weight:700">近 99% 的胜率只算了模型实际打过的精英</strong>。它主动绕开的那些，可能恰好是最危险的。要检验这个猜想，可以在难度0下找出模型有机会打精英却选择绕行的岔路口，从同一份存档分别走两条路，之后都交还给模型，比较打完整局的通关率。</p>
+<h3 id="story-next-training" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">哪些改动值得继续训练？</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">还有两条思路已经做过小规模验证。把相邻几轮的模型参数取平均，能否减少决策波动？给模型更多机会使用它平时不选的牌，能否发现遗漏的打法？两次复测都没有给出足够的依据来扩大训练。</p>
+<h4 id="story-ema" style="font-size:17px;line-height:1.6;margin:25px 0 10px">相邻版本的决策波动与参数平均</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">固定 v8 第 100 轮采集的 10,000 个局面，用第 110 轮重新决策，有 479 个局面的首选动作发生了变化。商店和战后选牌的变化比例分别为 7.6% 和 7.5%，选路只有 0.9%。如果一部分变化来自短期训练波动，对相邻版本的参数取平均，可能比直接使用最新权重更稳定。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">实验从第 100 轮开始，每十轮计算一次指数滑动平均（EMA），保留旧平均值的 80%，加入新权重的 20%。平均权重只用于评测。在第 110 轮的 60 张开发地图上，原模型通关 30 局，平均模型通关 36 局。其中 11 局由负转胜，5 局由胜转负。由于两者胜负不同的只有 16 局，后续在第 120 轮用更大的 Benchmark V1 样本复核。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第 120 轮的平均模型在 2,000 道战术题上多解出 12 道（822 → 834），但在 450 个固定最终战开局中少赢 1 场（267 → 266）。从第一层开打，平均模型多到达最终战 4 次，进战后的胜率却从 63.57% 降至 62.73%。整局通关率从 55.11%（1,101/1,998）变为 54.50%（1,089/1,998）。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">按地图配对后，295 局由负转胜，307 局由胜转负。两类变化大致抵消，通关率差值的 95% 置信区间为 −2.95 至 +1.75 个百分点。第 110 轮的<strong style="color:#9a401e;font-weight:700">小样本优势未在第 120 轮的大样本中重现</strong>。两次评测同时换了权重和地图，无法将差异单独归因于样本量。该方案未达到预设的复测条件，即通关率至少提高 1.5 个百分点且区间下界大于零。</p>
+<h4 id="story-pact-test" style="font-size:17px;line-height:1.6;margin:25px 0 10px">长期不选的牌是否值得专项训练</h4>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">第六章中，v5 在两批评测里都没有选取<strong style="color:#206351">燃烧契约</strong>。v8 第 120 轮也放弃了全部 527 次机会。这里有个循环。模型从来不拿这张牌，自己打出来的数据里就很少有机会练习怎么用它。要判断值不值得专门练，可以先绕过选牌这一步，直接把牌放进牌组里。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">实验在进战前加入一张未升级的<strong style="color:#206351">燃烧契约</strong>，由模拟器正常洗牌。在 636 场可复现的战斗中，v8 在这张牌首次可用时都选择了其他动作，只有 10 场稍后使用了它。若强制立即打出，按三种不同规则选择消耗对象，单场战斗胜率均下降，降幅为 0.9 至 1.6 个百分点。单看 Boss 战，降幅为 4.3 至 6.0 个百分点。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">固定规则可能错过了适合出牌的少数局面，因此第二次测试只在搜索确认有收益时改变选择。636 个局面中，36 个达到纠正标准，其中 35 个主要改善剩余血量，<strong style="color:#9a401e;font-weight:700">只有 1 个达到胜率改善标准</strong>。换用新的随机条件复测，在 10,176 对续局中，2 场由负转胜，1 场由胜转负，单场胜率净增约 0.01 个百分点。两边都获胜时，平均多保留 0.32 点血。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">搜索能找到值得出牌的局面，但这类局面较少，收益又主要体现在剩余血量上。实验在此停止，没有训练专项模型，也没有测量后续整局通关率。这组测试没有计入拿这张牌时放弃其他选项的代价，不能据此判断最优选牌频率。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">要把选牌和出牌这两个问题放在一起测，可以回到战后奖励界面。<strong style="color:#152e2b;font-weight:700">从同一份存档出发</strong>，一次拿这张牌，一次选模型原本最看好的选项，继续打到整局结束。即使拿牌后能多赢几场战斗，最终还要看这能否抵消放弃另一张牌的代价。</p>
+<h3 id="story-next-characters" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">换一个角色，哪些经验能带过去？</h3>
+<figure class="game-scene" style="margin:24px 0">
+<img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/c3db69efd984ef012ae85c5b426663720152f0a4/ss_c3db69efd984ef012ae85c5b426663720152f0a4.1920x1080.jpg?t=1797608977" width="1920" height="1080" loading="lazy" alt="角色选择界面展示另一位可选角色" style="display:block;width:100%;height:auto;border-radius:5px">
+<figcaption style="color:#526c64;font-size:14px;line-height:1.7;margin-top:7px">这次只练了铁甲战士。换到其他角色，卡池和战斗机制都会变。　<a href="https://store.steampowered.com/app/2868840/Slay_the_Spire_2/" style="color:#186c5e;text-decoration:underline">Steam 官方截图</a></figcaption>
+</figure>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">铁甲战士打完一场普通战，靠初始遗物就能回一点血。换个没有这件遗物的角色，同样是挨一下换来提前一回合结束战斗，代价就变了。可敌人下一回合要打几次、地图上哪条路能走到营火，这些信息每个角色都用得上。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">下一步要比较两种方案。<strong style="color:#152e2b;font-weight:700">每个角色单独训练一个模型</strong>，或者<strong style="color:#152e2b;font-weight:700">共用一个模型，给每个角色加一个专门处理卡牌和独有机制的模块</strong>。给新角色同样多的训练局数，看哪种方案起步更快、最后通关率更高。共享模型还要让铁甲战士重打原来的测试集，检查学新角色时有没有忘掉旧打法。</p>
+<h3 id="story-next-difficulty" style="font-size:18px;line-height:1.55;color:#216353;margin:32px 0 12px">开始练高难度，重点是难度10的双 Boss</h3>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">前面的高难度挑战全程没有训练。接下来会让模型在更高难度下实际打、用这些对局更新参数。先比较逐级提高难度和直接从难度10开练，两组都从同一份铁甲战士模型出发。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere">双 Boss 最值得单独练的是第一场快赢的时候。手里有一瓶药，喝掉能少挨一轮攻击，留着又可能帮第二场撑过开局。我们会从第一场战前的存档开始，保留战后的血量和药水，<strong style="color:#152e2b;font-weight:700">连赢两场才算通关</strong>。复测时先关闭搜索，既看见到第一个 Boss 后有多少局能连胜，也从第一层重打，和零样本时的 1,000 局 3 胜比较。</p>
+<p style="margin:0 0 1.2em;line-height:1.9;overflow-wrap:anywhere"><strong style="color:#152e2b;font-weight:700">未完待续。</strong></p>
+</section></body></html>
